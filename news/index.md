@@ -1,6 +1,17 @@
 # Changelog
 
+## zuhttp 0.1.1
+
+- zuhttp installs again on macOS when built against an SDK older than
+  macOS 14, as CRAN’s Intel and r-oldrel macOS builders are
+  ([\#356](https://github.com/pedrobtz/zuhttp/issues/356)). A build like
+  that refuses HTTPS through a proxy with a `zu_proxy_error`, as 0.1.0
+  already did when running on macOS before 14. Plain `http://` through a
+  proxy, and HTTPS without one, are unaffected.
+
 ## zuhttp 0.1.0
+
+CRAN release: 2026-12-04
 
 First release.
 
