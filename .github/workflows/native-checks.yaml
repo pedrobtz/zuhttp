@@ -78,6 +78,9 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:valgrind'))
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
     with:
+      # valgrind cannot decode picohttpparser's SSE4.2 path as the runner's
+      # compiler now emits it (#358); -m flags work from CPPFLAGS too.
+      cppflags: -mno-sse4.2
       profile: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'quick' || 'full' }}
       valgrind-opts: >-
         --leak-check=full
@@ -191,7 +194,9 @@ jobs:
       - name: Install zuhttp with debug info
         run: |
           mkdir -p ~/.R
-          printf 'CFLAGS=-g -O1\n' > ~/.R/Makevars
+          # -mno-sse4.2: valgrind cannot decode picohttpparser's SSE4.2 path
+          # as the runner's compiler now emits it (#358).
+          printf 'CFLAGS=-g -O1 -mno-sse4.2\n' > ~/.R/Makevars
           R CMD INSTALL .
 
       - name: Run the glue under valgrind

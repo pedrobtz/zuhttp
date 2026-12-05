@@ -49,6 +49,23 @@ macos() {
   step "S9 slice as macOS < 14 sees it (proxied HTTPS refused)"
   rm -f ctest/zuh_engtest_nw
   make -C ctest engine-nw NW_FLAGS=-DZUH_NW_ASSUME_NO_PROXY_API=1
+  step "S9 slice as a pre-14 SDK builds it, with no macOS 14 symbol (#356)"
+  # CRAN's Intel and oldrel macOS builders compile against the macOS 11 SDK,
+  # which does not declare the HTTP CONNECT API. Built as that SDK would build
+  # it, the object must still run the refusal path and reference none of it.
+  rm -f ctest/zuh_engtest_nw
+  make -C ctest engine-nw NW_FLAGS=-DZUH_NW_SDK_HAS_PROXY_API=0
+  nw_obj="$RUNNER_TEMP/zuh_tls_nw_oldsdk.o"
+  # shellcheck disable=SC2046
+  cc -c -DZUH_NW_SDK_HAS_PROXY_API=0 -DNDEBUG -DNGHTTP2_STATICLIB \
+    -I"$(R RHOME)/include" -Isrc -Isrc/vendor/picohttpparser \
+    -Isrc/vendor/uriparser -Isrc/vendor/nghttp2 \
+    -o "$nw_obj" src/zuh_tls_nw.c
+  if nm -u "$nw_obj" | grep -E '_nw_proxy_config_|_nw_privacy_context_add_proxy'; then
+    echo "zuh_tls_nw.c calls the macOS 14 proxy API outside ZUH_NW_SDK_HAS_PROXY_API" >&2
+    exit 1
+  fi
+  rm -f ctest/zuh_engtest_nw
 
   step "Install the package"
   R CMD INSTALL .

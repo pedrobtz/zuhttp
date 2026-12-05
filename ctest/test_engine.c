@@ -14,6 +14,16 @@
 #include "zuh_alloc.h"
 #include <string.h>
 #include <stdio.h>
+
+/* The Network.framework engine refuses proxied HTTPS when told to assume a
+ * macOS before 14, and when built as a pre-14 SDK builds it, without the
+ * HTTP CONNECT API (#356). zuh_tls_nw.c derives the same from these flags. */
+#if (defined(ZUH_NW_ASSUME_NO_PROXY_API) && ZUH_NW_ASSUME_NO_PROXY_API) || \
+    (defined(ZUH_NW_SDK_HAS_PROXY_API) && !ZUH_NW_SDK_HAS_PROXY_API)
+#  define ZUH_TEST_NW_NO_PROXY 1
+#else
+#  define ZUH_TEST_NW_NO_PROXY 0
+#endif
 #ifdef _WIN32
 #  include <windows.h>   /* Sleep */
 #else
@@ -418,7 +428,7 @@ int main(void) {
     }
 
 #ifndef _WIN32
-#if !(defined(ZUH_NW_ASSUME_NO_PROXY_API) && ZUH_NW_ASSUME_NO_PROXY_API)
+#if !ZUH_TEST_NW_NO_PROXY
     ZUH_CASE("HTTPS through a real CONNECT proxy, credentials to it alone (§20.3, §20.4)");
     {
         connect_proxy p;
@@ -502,7 +512,7 @@ int main(void) {
         if (fd >= 0) close(fd);
     }
 
-#if defined(ZUH_NW_ASSUME_NO_PROXY_API) && ZUH_NW_ASSUME_NO_PROXY_API
+#if ZUH_TEST_NW_NO_PROXY
     ZUH_CASE("below macOS 14, proxied HTTPS is refused, naming the version (D-71)");
     {
         zuh_get_opts px = o;

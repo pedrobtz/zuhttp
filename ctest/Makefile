@@ -30,7 +30,11 @@ NGDIR   := $(SRC)/vendor/nghttp2
 INC     := -I$(SRC) -I$(VENDOR) -I$(URIDIR) -I$(NGDIR) -I.
 WARN    := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
            -Wstrict-prototypes -Wold-style-definition -Wvla
-BASE    := -std=c99 -O1 -g $(INC)
+# TARGET_FLAGS reaches every object, vendored ones included: CI's valgrind
+# job passes -mno-sse4.2, because valgrind cannot decode picohttpparser's
+# SSE4.2 path as the runner's compiler emits it (#358).
+TARGET_FLAGS ?=
+BASE    := -std=c99 -O1 -g $(TARGET_FLAGS) $(INC)
 
 # Winsock is not linked by default.
 ifeq ($(OS),Windows_NT)
