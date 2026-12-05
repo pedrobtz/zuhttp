@@ -55,8 +55,22 @@
 
 /* For the test of the macOS < 14 path (W13): build with this defined and a
  * proxied HTTPS hop takes the "needs macOS 14" branch on any macOS. */
+/* The HTTP CONNECT API (nw_proxy_config_*, nw_privacy_context_add_proxy)
+ * first appears in the macOS 14 SDK. CRAN's Intel and oldrel builders compile
+ * against the macOS 11 SDK, where those names are undeclared (#356), so the
+ * calls are compiled only when the SDK declares them. Without them the
+ * runtime refusal below is the only path, whatever macOS the binary runs on. */
+#include <Availability.h>
+#ifndef ZUH_NW_SDK_HAS_PROXY_API
+#  if defined(__MAC_OS_X_VERSION_MAX_ALLOWED) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+#    define ZUH_NW_SDK_HAS_PROXY_API 1
+#  else
+#    define ZUH_NW_SDK_HAS_PROXY_API 0
+#  endif
+#endif
+
 #ifndef ZUH_NW_ASSUME_NO_PROXY_API
-#  define ZUH_NW_ASSUME_NO_PROXY_API 0
+#  define ZUH_NW_ASSUME_NO_PROXY_API (!ZUH_NW_SDK_HAS_PROXY_API)
 #endif
 
 #define NW_RX_CHUNK 65536u
@@ -1028,6 +1042,7 @@ zuh_code zuh_tls_dial(zuh_stream **out, const char *host, uint16_t port,
     }
 
     if (via_proxy) {
+#if ZUH_NW_SDK_HAS_PROXY_API
         if (__builtin_available(macOS 14.0, *)) {
             char pport[8];
             nw_endpoint_t pe;
@@ -1045,6 +1060,7 @@ zuh_code zuh_tls_dial(zuh_stream **out, const char *host, uint16_t port,
             nw_parameters_set_privacy_context(params, ctx);
             nw_release(ctx); nw_release(pc); nw_release(pe);
         }
+#endif
     } else {
         /* zuhttp has already decided this hop goes direct (§20.1). This is a
          * preference, not a guarantee, against a system proxy (F-20). */
