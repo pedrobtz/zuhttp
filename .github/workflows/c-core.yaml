@@ -175,9 +175,9 @@ jobs:
         # -mno-sse4.2: the runner's compiler targets a CPU baseline whose
         # SSE4.2 string compare valgrind cannot decode, in picohttpparser's
         # fast path (#358). The scalar path runs here; the sanitizer and fuzz
-        # builds keep the SSE path covered. CFLAGS from the environment is
-        # appended to by the Makefile's own `+=`.
+        # builds keep the SSE path covered. TARGET_FLAGS reaches the vendored
+        # objects, which CFLAGS does not.
         run: |
-          CFLAGS=-mno-sse4.2 make zuh_ctest
+          make zuh_ctest TARGET_FLAGS=-mno-sse4.2
           valgrind --error-exitcode=1 --leak-check=full --show-leak-kinds=all \
                    --errors-for-leak-kinds=definite,indirect ./zuh_ctest
