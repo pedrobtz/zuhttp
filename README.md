@@ -1,6 +1,7 @@
 # zuhttp
 
 <!-- badges: start -->
+[![CRAN status](https://www.r-pkg.org/badges/version/zuhttp)](https://CRAN.R-project.org/package=zuhttp)
 [![R-CMD-check](https://github.com/pedrobtz/zuhttp/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/pedrobtz/zuhttp/actions/workflows/R-CMD-check.yaml)
 [![c-core](https://github.com/pedrobtz/zuhttp/actions/workflows/c-core.yaml/badge.svg)](https://github.com/pedrobtz/zuhttp/actions/workflows/c-core.yaml)
 [![fuzz](https://github.com/pedrobtz/zuhttp/actions/workflows/fuzz.yaml/badge.svg)](https://github.com/pedrobtz/zuhttp/actions/workflows/fuzz.yaml)
