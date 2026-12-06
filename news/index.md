@@ -2,6 +2,8 @@
 
 ## zuhttp 0.1.1
 
+CRAN release: 2026-12-05
+
 - zuhttp installs again on macOS when built against an SDK older than
   macOS 14, as CRAN’s Intel and r-oldrel macOS builders are
   ([\#356](https://github.com/pedrobtz/zuhttp/issues/356)). A build like
