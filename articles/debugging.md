@@ -32,7 +32,7 @@ req <- zu_request("GET", url("/get")) |>
   zu_headers(Authorization = "Bearer s3cret", Accept = "application/json")
 req
 #> <zu_request>
-#> GET http://127.0.0.1:33991/get?api_key=<redacted>&page=2
+#> GET http://127.0.0.1:40615/get?api_key=<redacted>&page=2
 #> Authorization: <redacted>
 #> Accept: application/json
 ```
@@ -54,21 +54,21 @@ timestamps:
 
 chatty <- zu_client(hooks = zu_verbose(to = stdout()))
 r <- zu_get(url("/gzip"), trace = TRUE, client = chatty)
-#> > GET http://127.0.0.1:33991/gzip
-#> * 0ms     +0     request.start     http://127.0.0.1:33991/gzip
+#> > GET http://127.0.0.1:40615/gzip
+#> * 0ms     +0     request.start     http://127.0.0.1:40615/gzip
 #> * 0ms     +0     dns.start         127.0.0.1
 #> * 0ms     +0     dns.done          127.0.0.1
 #> * 0ms     +0     connect.start     127.0.0.1
 #> * 0ms     +0     connect.done      127.0.0.1
-#> * 0ms     +0     request.sent      GET  (131)
+#> * 0ms     +0     request.sent      GET  (136)
 #> * 17ms    +17    headers.received  200  (5)
-#> * 17ms    +0     body.chunk        body  (363)
-#> * 17ms    +0     request.done        (200)
+#> * 18ms    +1     body.chunk        body  (368)
+#> * 18ms    +0     request.done        (200)
 #> < HTTP/1.1 200
-#> <   Date: Sun, 06 Dec 2026 08:39:14 GMT
+#> <   Date: Sun, 27 Dec 2026 07:15:57 GMT
 #> <   Content-Type: application/json
-#> <   ETag: "98af8917"
-#> < 363 bytes
+#> <   ETag: "4a67d0bd"
+#> < 368 bytes
 #> < 0.019s
 ```
 
@@ -84,19 +84,19 @@ frame you can inspect or save:
 r <- zu_get(url("/redirect/1"), trace = TRUE)
 zu_resp_trace(r)
 #>                event at_ms   n                            detail
-#> 1      request.start     0   0 http://127.0.0.1:33991/redirect/1
+#> 1      request.start     0   0 http://127.0.0.1:40615/redirect/1
 #> 2          dns.start     0   0                         127.0.0.1
 #> 3           dns.done     0   0                         127.0.0.1
 #> 4      connect.start     0   0                         127.0.0.1
 #> 5       connect.done     0   0                         127.0.0.1
-#> 6       request.sent     0 137                               GET
-#> 7   headers.received     8   5                               302
-#> 8  redirect.followed     8   1        http://127.0.0.1:33991/get
-#> 9  connection.reused     8   0                         127.0.0.1
-#> 10      request.sent     8 130                               GET
-#> 11  headers.received    50   4                               200
-#> 12        body.chunk    50 266                              body
-#> 13      request.done    50 200
+#> 6       request.sent     0 142                               GET
+#> 7   headers.received     7   5                               302
+#> 8  redirect.followed     7   1        http://127.0.0.1:40615/get
+#> 9  connection.reused     7   0                         127.0.0.1
+#> 10      request.sent     7 135                               GET
+#> 11  headers.received    49   4                               200
+#> 12        body.chunk    49 271                              body
+#> 13      request.done    49 200
 ```
 
 A followed redirect appears as an event carrying the resolved target,
@@ -116,8 +116,8 @@ second <- zu_get("get", client = api)
 rbind(first = zu_resp_timings(first), second = zu_resp_timings(second))[
   , c("dns", "connect", "ttfb", "total")]
 #>        dns connect  ttfb total
-#> first    0       0 0.002 0.002
-#> second  NA      NA 0.043 0.043
+#> first    0   0.001 0.002 0.002
+#> second  NA      NA 0.042 0.042
 ```
 
 [`zu_resp_connection()`](https://pedrobtz.github.io/zuhttp/reference/zu_resp_connection.md)
@@ -154,7 +154,7 @@ variables are set (with any credentials in them redacted):
 ``` r
 
 zu_info()
-#> zuhttp 0.1.1
+#> zuhttp 0.1.1.9000
 #> 
 #> HTTP:               HTTP/1.1, HTTP/2
 #> TLS backend:        openssl
@@ -208,9 +208,9 @@ invisible(zu_post("post", json = list(a = 1), client = logging))
 invisible(zu_get("status/404", check = FALSE, client = logging))
 log
 #>   method                               url status ms
-#> 1    GET        http://127.0.0.1:33991/get    200  2
-#> 2   POST       http://127.0.0.1:33991/post    200 44
-#> 3    GET http://127.0.0.1:33991/status/404    404 44
+#> 1    GET        http://127.0.0.1:40615/get    200  2
+#> 2   POST       http://127.0.0.1:40615/post    200 43
+#> 3    GET http://127.0.0.1:40615/status/404    404 45
 ```
 
 ## Middleware: change requests and responses

@@ -36,7 +36,7 @@ url <- function(path) srv$url(path)
 dest <- tempfile(fileext = ".bin")
 r <- zu_get(url("/bytes/10000"), path = dest)
 zu_resp_path(r)
-#> [1] "/tmp/RtmpMfr8gQ/file228910f1d76f.bin"
+#> [1] "/tmp/RtmprFMiKH/file1f196a8fdc2b.bin"
 file.size(dest)
 #> [1] 10000
 length(zu_resp_raw(r))   # nothing was kept in memory
@@ -62,7 +62,7 @@ class(e)[1]
 readLines(dest)            # the old file is still intact
 #> [1] "the previous version"
 list.files(dirname(dest), pattern = basename(dest))   # and no partial file
-#> [1] "file228910f1d76f.bin"
+#> [1] "file1f196a8fdc2b.bin"
 ```
 
 One thing a file sink does not do is judge the status code. A 404 page
@@ -87,7 +87,7 @@ r <- zu_get(url("/drip?numbytes=5&duration=2"), callback = function(chunk) {
 length(seen)      # one call per chunk
 #> [1] 5
 seen
-#> [1] "08:39:45.2" "08:39:45.6" "08:39:46.0" "08:39:46.4" "08:39:46.8"
+#> [1] "07:16:28.0" "07:16:28.4" "07:16:28.8" "07:16:29.2" "07:16:29.6"
 ```
 
 That makes line-oriented streams easy to process incrementally — for
@@ -153,7 +153,7 @@ zu_resp_json(r)$gzipped
 #> [1] TRUE
 zu_resp_timings(r)[c("body_bytes_wire", "body_bytes_decoded")]
 #>    body_bytes_wire body_bytes_decoded 
-#>                218                363
+#>                220                368
 ```
 
 `decode = FALSE` keeps the bytes exactly as sent — what you want when

@@ -40,12 +40,13 @@ Source:
 [`DESCRIPTION`](https://github.com/pedrobtz/zuhttp/blob/main/DESCRIPTION)
 
 Baltazar P (2026). *zuhttp: Minimal HTTP Client Using Native System
-TLS*. R package version 0.1.1, <https://github.com/pedrobtz/zuhttp>.
+TLS*. R package version 0.1.1.9000,
+<https://github.com/pedrobtz/zuhttp>.
 
     @Manual{,
       title = {zuhttp: Minimal HTTP Client Using Native System TLS},
       author = {Pedro Baltazar},
       year = {2026},
-      note = {R package version 0.1.1},
+      note = {R package version 0.1.1.9000},
       url = {https://github.com/pedrobtz/zuhttp},
     }
