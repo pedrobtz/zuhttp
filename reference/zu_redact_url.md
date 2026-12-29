@@ -1,8 +1,8 @@
 # Redact credentials from a URL
 
-Removes userinfo entirely and replaces the value of any secret query
-parameter with `<redacted>` — never with a truncated prefix, which would
-be enough to confirm a guess (§42.1).
+Removes userinfo entirely and replaces the value of any secret
+parameter, in the query or the fragment, with `<redacted>` — never with
+a truncated prefix, which would be enough to confirm a guess (§42.1).
 
 ## Usage
 

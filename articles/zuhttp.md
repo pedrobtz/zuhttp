@@ -25,12 +25,12 @@ r
 #> access-control-allow-credentials: true
 #> access-control-allow-origin: *
 #> access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
-#> content-length: 292
+#> content-length: 291
 #> content-type: application/json
 #> x-content-type-options: nosniff
-#> date: Tue, 29 Dec 2026 09:52:13 GMT
-#> Body: 292 B in memory
-#> Total: 146 ms
+#> date: Tue, 29 Dec 2026 10:03:33 GMT
+#> Body: 291 B in memory
+#> Total: 117 ms
 #> TLS: TLSv1.3
 ```
 
