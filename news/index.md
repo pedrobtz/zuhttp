@@ -2,6 +2,16 @@
 
 ## zuhttp (development version)
 
+- Security: AWS and Google Cloud presigned URLs, and the headers that
+  carry session tokens and encryption keys to AWS, Google Cloud and
+  Azure storage, are now redacted wherever zuhttp prints, records or
+  reports a request
+  ([\#368](https://github.com/pedrobtz/zuhttp/issues/368)). The same
+  headers are no longer sent on when a redirect leads to another origin;
+  before, `x-amz-security-token` was. Cassettes recorded with an earlier
+  version may hold these values: delete them, record them again, and
+  replace any credential that was shared.
+
 ## zuhttp 0.1.1
 
 CRAN release: 2026-12-05
