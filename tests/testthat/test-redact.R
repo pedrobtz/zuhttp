@@ -269,6 +269,65 @@ test_that("the canary does not reach a cassette on disk (§37, §42.4)", {
   expect_match(rawToChar(rec[[1]]$request$body), "page=2", fixed = TRUE)
 })
 
+test_that("cloud signing credentials reach no egress (#368, §42.4)", {
+  # A presigned URL works for whoever holds it, and a session token is a
+  # secret by itself. Every egress of §42.2 is searched for each name.
+  params <- c(
+    "X-Amz-Signature",
+    "X-Amz-Credential",
+    "X-Amz-Security-Token",
+    "X-Amz-S3session-Token",
+    "X-Goog-Signature",
+    "X-Goog-Credential"
+  )
+  headers <- c(
+    "x-amz-security-token",
+    "x-amz-s3session-token",
+    "x-amz-server-side-encryption-customer-key",
+    "x-amz-copy-source-server-side-encryption-customer-key",
+    "x-goog-encryption-key",
+    "x-goog-copy-source-encryption-key",
+    "x-ms-encryption-key",
+    "x-ms-copy-source-authorization"
+  )
+  check_egress <- function(name, url, header) {
+    dir <- withr::local_tempdir()
+    seen <- NULL
+    live <- zu_mock_transport(function(r) zu_response(500L))
+    cli <- zu_client(
+      transport = zu_cassette_transport(dir, "cloud", transport = live),
+      hooks = zu_hooks(before_request = function(p) seen <<- p)
+    )
+    req <- zu_headers(zu_request("GET", url), header)
+    printed <- utils::capture.output(print(req))
+    expect_false(any(grepl(CANARY, printed, fixed = TRUE)), info = name)
+    expect_true(any(grepl("<redacted>", printed, fixed = TRUE)), info = name)
+
+    e <- tryCatch(zu_perform(req, client = cli), zu_error = function(e) e)
+    expect_s3_class(e, "zu_error")
+    expect_no_canary(e, paste("a condition with", name))
+    expect_no_canary(seen, paste("a hook payload with", name))
+
+    f <- file.path(dir, "cloud.rds")
+    expect_true(file.exists(f))
+    bytes <- readBin(f, "raw", file.size(f))
+    expect_false(raw_contains(bytes, CANARY), info = name)
+    # The scan means something only if the request was recorded.
+    expect_true(raw_contains(bytes, name), info = name)
+  }
+  for (p in params) {
+    url <- paste0("https://h/k?", p, "=", CANARY, "&X-Amz-Expires=60")
+    expect_identical(
+      zu_redact_url(url),
+      paste0("https://h/k?", p, "=<redacted>&X-Amz-Expires=60")
+    )
+    check_egress(p, url, c(Accept = "*/*"))
+  }
+  for (h in headers) {
+    check_egress(h, "https://h/k", stats::setNames(CANARY, h))
+  }
+})
+
 test_that("the canary does not reach a hook payload (§35.3, §42.4)", {
   # §35.3: "All hook payloads pass through the redaction filter in §42 before
   # the handler sees them." A trace handler that logs request headers must not

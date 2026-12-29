@@ -14,9 +14,23 @@ The character vector of extra names now registered, invisibly.
 }
 \description{
 The defaults are \code{Authorization}, \code{Proxy-Authorization}, \code{Cookie},
-\code{Set-Cookie}, \code{X-Api-Key} and \code{X-Auth-Token} (§42.1). This adds to them; it
-cannot remove a default. Each call replaces the names registered by an
-earlier call, so pass the whole set at once.
+\code{Set-Cookie}, \code{X-Api-Key} and \code{X-Auth-Token}, and the headers that carry a
+session token, an encryption key or a copy source's authorization to a
+cloud object store (§42.1):
+}
+\details{
+\itemize{
+\item AWS: \code{x-amz-security-token}, \code{x-amz-s3session-token},
+\code{x-amz-server-side-encryption-customer-key} and
+\code{x-amz-copy-source-server-side-encryption-customer-key}.
+\item Google Cloud: \code{x-goog-encryption-key} and
+\code{x-goog-copy-source-encryption-key}.
+\item Azure: \code{x-ms-encryption-key} and \code{x-ms-copy-source-authorization}.
+}
+
+A redirect to another origin drops these headers too. This adds to the
+defaults; it cannot remove one. Each call replaces the names registered by
+an earlier call, so pass the whole set at once.
 }
 \examples{
 old <- getOption("zuhttp.redact_headers")

@@ -163,6 +163,7 @@ accepted when that work package's PR merges.
 | D-109 | **R-layer values and settings are read as written or refused by name** (the bug hunt's R-layer slice). Instants go out in UTC whatever their class, with their fraction of a second; a classed value (a Date, a factor) is its text, in a query or a header; session options (`OutDec`, `digits`) never reach the wire. `zu_client_update()` can erase a client's last header or query parameter, an `Authorization` included. `base_url` is one URL or `NULL`, and `retry` a `zu_retry()` policy, each refused by name otherwise. A printed client redacts its `base_url` (§42.2). An `Idempotency-Key` of `NA` is an erase, so it does not make a POST replay-safe. Timeouts round up to whole milliseconds, never down to none. `on_invalid = "substitute"` writes a NUL byte as `<00>`. `user_agent` is one string or `NULL`, `zu_retry()`'s flags and `replay_safe` are `TRUE` or `FALSE`, each refused by name; an explicit `Content-Type = NA` sends none even for a JSON or form body; a quoted media-type parameter may hold a `;`; `zu_resp_check()` redacts the URL it names. A mock or cassette body reaches a `callback` as one chunk, as a native one does (a `path` is still not written by a mock); a cassette in `auto` mode records a retry instead of replaying the attempt it retries | Accepted 2026-11-11 | 31.9, 42.2, 33.1, 24 | review |
 | D-110 | **Credentials in a request URL are refused** with `zu_url_error`, before anything is sent, and so is a redirect to such a URL; the message never repeats them. They were dropped silently, so the request went out unauthenticated with no sign why (#331). RFC 9110 §4.2.4 forbids a client to send userinfo in an http(s) target, and URLs are where credentials leak. A proxy URL keeps its userinfo, which is how proxy credentials are given (§20.4). Accepting them as Basic credentials could be added later without breaking anyone; the reverse could not | Accepted 2026-11-11 (maintainer, #331) | 8.2, 20.4, 42 | review |
 | D-111 | **A version is tagged when it is submitted, and the tag follows the last submission.** Committing `CRAN-SUBMISSION` runs `cran-release.yaml` (r-actions' `cran-release.yml`), which tags the commit the file names with the bare version (`0.1.0`), publishes the GitHub release from that version's `NEWS.md` section and opens the `.9000` bump pull request; a resubmission of the same version moves the tag. Supersedes D-82's "tagged only after CRAN accepts it": D-82 predates the shared workflow (r-actions, 2026-11-04), and a manual post-acceptance tag is the step zukomp skipped for three weeks. CRAN refuses a version it already publishes, so the last submission of a version is the only one it can have accepted. The bump pull request still merges only after acceptance | Accepted (maintainer, 2026-11-12) | 47 | M0 |
+| D-112 | **Cloud object stores' credentials are defaults of §42.1.** Matching is exact, so `X-Amz-Signature` was not `signature`: presigned URLs and AWS session tokens printed in clear, and by D-79 the token headers followed a redirect to another origin. The names are listed rather than matched by prefix, because their neighbours (`X-Amz-Date`, the key's MD5) are what a signing error is debugged with | Accepted 2026-12-29 (#368) | 19.2, 42.1 | — |
 
 ---
 
@@ -894,8 +895,8 @@ trailer section, and a block still incomplete at that size is refused
 
 On any change of scheme, host or port, strip every header §42.1 calls secret:
 `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`,
-`X-Auth-Token` and any name configured with `zu_redact_headers()` (D-79). The
-list is the redactor's, in `zuh_redact.c`; the redirect module has none of its
+`X-Auth-Token`, the cloud object stores' (D-112) and any name configured with
+`zu_redact_headers()` (D-79). The list is the redactor's, in `zuh_redact.c`; the redirect module has none of its
 own. The decision is permanent for the chain.
 
 #### 19.3 Downgrade policy
@@ -1713,17 +1714,28 @@ definition.
 #### 42.1 What is redacted
 
 Headers `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`,
-`X-Api-Key`, `X-Auth-Token` and a configurable list; URL userinfo, including a
+`X-Api-Key`, `X-Auth-Token`, the cloud object stores' (D-112:
+`x-amz-security-token`, `x-amz-s3session-token`,
+`x-amz-server-side-encryption-customer-key`,
+`x-amz-copy-source-server-side-encryption-customer-key`,
+`x-goog-encryption-key`, `x-goog-copy-source-encryption-key`,
+`x-ms-encryption-key`, `x-ms-copy-source-authorization`) and a configurable
+list; URL userinfo, including a
 proxy setting's, in either spelling the engine accepts (`http://u:p@host:port`
 or a bare `u:p@host:port`); query and
 form parameters named `access_token`, `api_key`, `apikey`, `signature`, `sig`,
 `client_secret`, `password`, `passwd`, `pwd`, `secret`, `token`,
-`refresh_token`, `id_token`, `private_key`, `auth_token`, `session_token`
+`refresh_token`, `id_token`, `private_key`, `auth_token`, `session_token`,
+and a presigned URL's `x-amz-signature`, `x-amz-credential`,
+`x-amz-security-token`, `x-amz-s3session-token`, `x-goog-signature`,
+`x-goog-credential` (D-112)
 (exact, case-insensitive, on the percent-decoded name, so `%74oken` is
 `token`; extend with `zuhttp.redact_params`). Values render as `<redacted>`,
 never a prefix, and the name keeps its original spelling. The redactor does not use the URI parser —
 the malformed URL is the one an error is about — and anchors the scheme
-match. Known gap: a URL nested inside a query value is not descended into.
+match. Known gaps: a URL nested inside a query value
+is not descended into, nor is one that is a header's value (`Location`,
+`x-ms-copy-source`; #370).
 
 #### 42.2 Where it applies
 

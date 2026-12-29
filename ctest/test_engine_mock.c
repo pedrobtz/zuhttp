@@ -948,8 +948,9 @@ void suite_engine_mock(void) {
         /* The filter knew three names; the redactor knows six and whatever
          * the caller configures. X-API-Key and X-Auth-Token followed a 302
          * to another port. One list now decides both. */
-        static const char *hn[] = { "X-API-Key", "x-auth-token", "Set-Cookie", "X-Tenant-Secret", "X-Keep" };
-        static const char *hv[] = { "k", "t", "c", "s", "yes" };
+        static const char *hn[] = { "X-API-Key", "x-auth-token", "Set-Cookie", "X-Tenant-Secret", "X-Keep",
+                                    "x-amz-security-token" };
+        static const char *hv[] = { "k", "t", "c", "s", "yes", "sts" };
         static const char *const extra[] = { "X-Tenant-Secret", NULL };
         zuh_redact_policy pol;
         zuh_req_spec spec;
@@ -967,15 +968,17 @@ void suite_engine_mock(void) {
             sc[1].len = 0; sc[1].max_read = 0; sc[1].not_readable = 0; sc[1].next = NULL;
             zuh_redact_policy_init(&pol); pol.extra_headers = extra;
             memset(&spec, 0, sizeof spec);
-            spec.header_names = hn; spec.header_values = hv; spec.n_headers = 5;
+            spec.header_names = hn; spec.header_values = hv; spec.n_headers = 6;
             dialer_init(&d, sc, 2); opts_for(&o, &d); o.redact = &pol;
             rc = zuh_engine_perform(&r, "http://example.test/start", &spec, &o, &e);
             /* https has no TLS in this build; what matters is what was sent. */
             ZUH_CHECK(has(sent(&d, 0), "X-API-Key: k") && has(sent(&d, 0), "X-Tenant-Secret: s"));
+            ZUH_CHECK(has(sent(&d, 0), "x-amz-security-token: sts"));
             if (k < 2) {
                 ZUH_CHECK_EQ_INT(rc, ZUH_OK);
                 ZUH_CHECK(!has(sent(&d, 1), "X-API-Key") && !has(sent(&d, 1), "x-auth-token"));
                 ZUH_CHECK(!has(sent(&d, 1), "Set-Cookie") && !has(sent(&d, 1), "X-Tenant-Secret"));
+                ZUH_CHECK(!has(sent(&d, 1), "x-amz-security-token"));   /* #368 */
                 ZUH_CHECK(has(sent(&d, 1), "X-Keep: yes"));
             } else {
                 /* The TLS-less build dials, fails the wrap, and writes

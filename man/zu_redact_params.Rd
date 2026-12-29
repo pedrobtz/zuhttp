@@ -16,9 +16,12 @@ The character vector of extra names now registered, invisibly.
 The defaults are \code{access_token}, \code{api_key}, \code{apikey}, \code{signature}, \code{sig},
 \code{client_secret}, \code{password}, \code{passwd}, \code{pwd}, \code{secret}, \code{token},
 \code{refresh_token}, \code{id_token}, \code{private_key}, \code{auth_token} and
-\code{session_token}, matched exactly and case-insensitively (§42.1). This adds
-to them; it cannot remove a default. Each call replaces the names
-registered by an earlier call, so pass the whole set at once.
+\code{session_token}, and those of a presigned URL: \code{X-Amz-Signature},
+\code{X-Amz-Credential}, \code{X-Amz-Security-Token}, \code{X-Amz-S3session-Token},
+\code{X-Goog-Signature} and \code{X-Goog-Credential}. They are matched exactly and
+case-insensitively (§42.1). This adds to them; it cannot remove a default.
+Each call replaces the names registered by an earlier call, so pass the
+whole set at once.
 }
 \examples{
 old <- getOption("zuhttp.redact_params")

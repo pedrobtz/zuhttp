@@ -178,10 +178,12 @@ The same rules apply everywhere output leaves zuhttp: printing, error
 messages, hooks, verbose output, traces, cassettes and `zu_resp_url()`.
 
 - **Headers:** `Authorization`, `Proxy-Authorization`, `Cookie`,
-  `Set-Cookie`, `X-Api-Key` and `X-Auth-Token`.
+  `Set-Cookie`, `X-Api-Key`, `X-Auth-Token`, and the session tokens and
+  encryption keys sent to AWS, Google Cloud and Azure storage.
 - **URLs:** any `user:password@` part, and the values of query parameters
   with names like `access_token`, `api_key`, `token`, `password` or
-  `client_secret` (matched exactly, so `page_token` is left alone).
+  `client_secret` (matched exactly, so `page_token` is left alone), and the
+  signature, credential and token of an AWS or Google Cloud presigned URL.
 - **Form bodies:** the same parameter names.
 
 ```{r redact}

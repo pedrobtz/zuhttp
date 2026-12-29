@@ -66,6 +66,40 @@ void suite_redact(void) {
             ZUH_CHECK_EQ_INT(zuh_redact_is_secret_param(&p, no[i], strlen(no[i])), 0);
     }
 
+    ZUH_CASE("cloud signing credentials are defaults, in headers and parameters (#368)");
+    {
+        static const char *const h_yes[] = {
+            "X-Amz-Security-Token", "x-amz-security-token",
+            "x-amz-s3session-token",
+            "x-amz-server-side-encryption-customer-key",
+            "x-amz-copy-source-server-side-encryption-customer-key",
+            "x-goog-encryption-key", "x-goog-copy-source-encryption-key",
+            "x-ms-encryption-key", "x-ms-copy-source-authorization" };
+        /* Their neighbours carry no secret and are what a reader debugs with. */
+        static const char *const h_no[] = {
+            "x-amz-date", "x-amz-content-sha256", "x-amz-request-id",
+            "x-amz-server-side-encryption-customer-algorithm",
+            "x-amz-server-side-encryption-customer-key-MD5",
+            "x-goog-encryption-key-sha256", "x-ms-encryption-key-sha256",
+            "x-ms-version", "x-amz-security-toke", "x-amz-security-tokens" };
+        static const char *const q_yes[] = {
+            "X-Amz-Signature", "x-amz-signature", "X-Amz-Credential",
+            "X-Amz-Security-Token", "X-Amz-S3session-Token",
+            "X-Goog-Signature", "X-Goog-Credential", "X%2DAmz%2DSignature" };
+        static const char *const q_no[] = {
+            "X-Amz-Date", "X-Amz-Expires", "X-Amz-Algorithm",
+            "X-Amz-SignedHeaders", "X-Goog-Expires", "X-Amz-Signatur" };
+        size_t i;
+        for (i = 0; i < sizeof h_yes / sizeof *h_yes; i++)
+            ZUH_CHECK_EQ_INT(zuh_redact_is_secret_header(&p, h_yes[i], strlen(h_yes[i])), 1);
+        for (i = 0; i < sizeof h_no / sizeof *h_no; i++)
+            ZUH_CHECK_EQ_INT(zuh_redact_is_secret_header(&p, h_no[i], strlen(h_no[i])), 0);
+        for (i = 0; i < sizeof q_yes / sizeof *q_yes; i++)
+            ZUH_CHECK_EQ_INT(zuh_redact_is_secret_param(&p, q_yes[i], strlen(q_yes[i])), 1);
+        for (i = 0; i < sizeof q_no / sizeof *q_no; i++)
+            ZUH_CHECK_EQ_INT(zuh_redact_is_secret_param(&p, q_no[i], strlen(q_no[i])), 0);
+    }
+
     ZUH_CASE("a caller may add names but cannot remove a default");
     {
         static const char *const extra_h[] = { "X-Corp-Secret", NULL };
