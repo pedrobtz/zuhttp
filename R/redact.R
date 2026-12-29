@@ -250,5 +250,12 @@ zu_redact_headers_for_display <- function(headers) {
   secret <- zu_is_secret_header(nms)
   secret[is.na(secret)] <- FALSE
   headers[secret] <- "<redacted>"
+  # Redact URL query parameters in header values (e.g., Location: https://...?sig=...)
+  # Issue #370: URL-valued headers carry secrets in query strings that
+  # zu_redact_url() would hide, but they were never passed through it.
+  is_url <- grepl("^https?://", headers)
+  if (any(is_url)) {
+    headers[is_url] <- vapply(headers[is_url], zu_redact_url, character(1))
+  }
   headers
 }
