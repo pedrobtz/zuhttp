@@ -1,0 +1,18 @@
+# Temporary: checks that a bot can open a PR under "Collaborators only".
+name: test-bot-pr
+on:
+  push:
+    branches: [test-bot-pr]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr create -R "$GITHUB_REPOSITORY" --draft --base main \
+            --head test-bot-pr --title "Test: bot pull request (do not merge)" \
+            --body "Checks that a workflow can open a pull request. Closed automatically."
