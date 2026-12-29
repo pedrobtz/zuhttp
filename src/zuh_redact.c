@@ -10,6 +10,16 @@ static const char *const k_headers[] = {
     "set-cookie",
     "x-api-key",
     "x-auth-token",
+    /* Cloud object stores (#368): session tokens, customer-supplied encryption
+     * keys, and the authorization for a copy's source. */
+    "x-amz-security-token",
+    "x-amz-s3session-token",
+    "x-amz-server-side-encryption-customer-key",
+    "x-amz-copy-source-server-side-encryption-customer-key",
+    "x-goog-encryption-key",
+    "x-goog-copy-source-encryption-key",
+    "x-ms-encryption-key",
+    "x-ms-copy-source-authorization",
     NULL
 };
 
@@ -40,6 +50,14 @@ static const char *const k_params[] = {
     "private_key",
     "auth_token",
     "session_token",
+    /* Presigned URLs (#368). The credential is an access key id with its
+     * scope: an identifier, removed for the reason a username is. */
+    "x-amz-signature",
+    "x-amz-credential",
+    "x-amz-security-token",
+    "x-amz-s3session-token",
+    "x-goog-signature",
+    "x-goog-credential",
     NULL
 };
 

@@ -16,9 +16,20 @@ zu_redact_opt <- function(name, default = character()) {
 #' Additional header names to redact
 #'
 #' The defaults are `Authorization`, `Proxy-Authorization`, `Cookie`,
-#' `Set-Cookie`, `X-Api-Key` and `X-Auth-Token` (§42.1). This adds to them; it
-#' cannot remove a default. Each call replaces the names registered by an
-#' earlier call, so pass the whole set at once.
+#' `Set-Cookie`, `X-Api-Key` and `X-Auth-Token`, and the headers that carry a
+#' session token, an encryption key or a copy source's authorization to a
+#' cloud object store (§42.1):
+#'
+#' * AWS: `x-amz-security-token`, `x-amz-s3session-token`,
+#'   `x-amz-server-side-encryption-customer-key` and
+#'   `x-amz-copy-source-server-side-encryption-customer-key`.
+#' * Google Cloud: `x-goog-encryption-key` and
+#'   `x-goog-copy-source-encryption-key`.
+#' * Azure: `x-ms-encryption-key` and `x-ms-copy-source-authorization`.
+#'
+#' A redirect to another origin drops these headers too. This adds to the
+#' defaults; it cannot remove one. Each call replaces the names registered by
+#' an earlier call, so pass the whole set at once.
 #'
 #' @param ... Header names, or a single character vector.
 #' @return The character vector of extra names now registered, invisibly.
@@ -41,9 +52,12 @@ zu_redact_headers <- function(...) {
 #' The defaults are `access_token`, `api_key`, `apikey`, `signature`, `sig`,
 #' `client_secret`, `password`, `passwd`, `pwd`, `secret`, `token`,
 #' `refresh_token`, `id_token`, `private_key`, `auth_token` and
-#' `session_token`, matched exactly and case-insensitively (§42.1). This adds
-#' to them; it cannot remove a default. Each call replaces the names
-#' registered by an earlier call, so pass the whole set at once.
+#' `session_token`, and those of a presigned URL: `X-Amz-Signature`,
+#' `X-Amz-Credential`, `X-Amz-Security-Token`, `X-Amz-S3session-Token`,
+#' `X-Goog-Signature` and `X-Goog-Credential`. They are matched exactly and
+#' case-insensitively (§42.1). This adds to them; it cannot remove a default.
+#' Each call replaces the names registered by an earlier call, so pass the
+#' whole set at once.
 #'
 #' @param ... Parameter names, or a single character vector.
 #' @return The character vector of extra names now registered, invisibly.
