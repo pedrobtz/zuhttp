@@ -127,16 +127,19 @@ int zuh_redact_is_secret_param(const zuh_redact_policy *p,
  * the redacted text still reads like the original.
  *
  * A '?' before the '=' starts the name again: a client-side route keeps its
- * own query in the fragment ("#/in?token=S"), where the name is "token". */
+ * own query in the fragment ("#/in?token=S"), where the name is "token". In a fragment, so do the
+ * other characters a route is written with ("#/token=S", "#!token=S"). */
 static int redact_query(const zuh_redact_policy *p, const char *q, size_t len,
-                        zuh_buffer *out) {
+                        int fragment, zuh_buffer *out) {
     size_t i = 0;
     while (i < len) {
         size_t start = i, name = i, eq = (size_t)-1, end;
         while (i < len && q[i] != '&' && q[i] != ';') {
             if (eq == (size_t)-1) {
                 if (q[i] == '=') eq = i;
-                else if (q[i] == '?') name = i + 1;
+                else if (q[i] == '?' ||
+                         (fragment && (q[i] == '/' || q[i] == '!' || q[i] == '#')))
+                    name = i + 1;
             }
             i++;
         }
@@ -183,6 +186,12 @@ int zuh_redact_url(const zuh_redact_policy *p, const char *url, size_t len,
                   (ch >= '0' && ch <= '9') || ch == '+' || ch == '-' || ch == '.'))
                 break;   /* not a scheme after all */
         }
+    } else if (len > 1 && url[0] == '/' && url[1] == '/') {
+        /* A reference without a scheme, "//u:p@h/", as Location may hold. A
+         * space before the path means text that starts with two slashes. */
+        for (i = 2; i < len && url[i] != '/' && url[i] != '?' && url[i] != '#'; i++)
+            if (url[i] == ' ' || url[i] == '\t') break;
+        if (i == len || (url[i] != ' ' && url[i] != '\t')) scheme_end = url + 2;
     }
 
     if (scheme_end) {
@@ -216,15 +225,15 @@ int zuh_redact_url(const zuh_redact_policy *p, const char *url, size_t len,
         const char *qm = (const char *)memchr(rest, '?', before);
         size_t path = qm ? (size_t)(qm - rest) + 1 : before;
         if (!zuh_buf_append(out, rest, path)) return 0;
-        if (qm && !redact_query(p, qm + 1, before - path, out)) return 0;
+        if (qm && !redact_query(p, qm + 1, before - path, 0, out)) return 0;
         if (!hash) return 1;
         return zuh_buf_append_byte(out, (unsigned char)'#') &&
-               redact_query(p, hash + 1, rlen - before - 1, out);
+               redact_query(p, hash + 1, rlen - before - 1, 1, out);
     }
 }
 
 int zuh_redact_form_body(const zuh_redact_policy *p, const char *body, size_t len,
                         zuh_buffer *out) {
     if (!body || !out) return 0;
-    return redact_query(p, body, len, out);
+    return redact_query(p, body, len, 0, out);
 }

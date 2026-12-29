@@ -171,11 +171,19 @@ redact_request_fields <- function(req) {
 # condition construction, so a body it cannot redact becomes the marker
 # rather than an error that replaces the condition (review #177). A NUL is
 # dropped first: a credential is never a NUL (helper-canary.R does the same).
+#
+# Every response redacts its request, so a long body is not copied: the C code
+# would answer with the marker anyway (ZUH_R_TEXT_MAX), and the copies could
+# run out of memory after the server had answered (#382).
 redact_form_bytes <- function(body) {
-  body <- as.raw(body)
-  body <- body[body != as.raw(0)]
+  if (length(body) > 1024^2) {
+    return(charToRaw("<redacted>"))
+  }
   out <- tryCatch(
-    charToRaw(zu_redact_form(rawToChar(body))),
+    {
+      body <- as.raw(body)
+      charToRaw(zu_redact_form(rawToChar(body[body != as.raw(0)])))
+    },
     error = function(e) NULL
   )
   out %||% charToRaw("<redacted>")
@@ -187,6 +195,9 @@ redact_response_fields <- function(resp) {
     return(NULL)
   }
   resp$headers <- zu_redact_headers_for_display(resp$headers)
+  if (!is.null(resp$trailers)) {
+    resp$trailers <- zu_redact_headers_for_display(resp$trailers)
+  }
   if (!is.null(resp$url)) {
     resp$url <- zu_redact_url(resp$url)
   }
@@ -272,7 +283,7 @@ zu_redact_headers_for_display <- function(headers) {
 }
 
 redact_header_value <- function(v) {
-  hit <- which(!is.na(v) & grepl("[?#]|://", v, useBytes = TRUE))
+  hit <- which(!is.na(v) & grepl("[?#]|//", v, useBytes = TRUE))
   if (!length(hit)) {
     return(v)
   }
@@ -280,6 +291,37 @@ redact_header_value <- function(v) {
   # would replace the condition being built: hidden whole.
   raw_bytes <- Encoding(v[hit]) == "bytes"
   v[hit[raw_bytes]] <- "<redacted>"
-  v[hit[!raw_bytes]] <- zu_redact_url(v[hit[!raw_bytes]])
+  for (i in hit[!raw_bytes]) {
+    v[i] <- redact_urls_in(zu_redact_url(v[i]))
+  }
   v
+}
+
+# The URL redactor reads one URL, from the start of its text, but Link and
+# others hold several (#381). The value was redacted whole first, so that a
+# secret that is itself a URL is gone; then each URL in what is left is.
+# Cut as bytes, so that the positions do not depend on the locale.
+redact_urls_in <- function(x) {
+  starts <- gregexpr(
+    "(?<=[<,='\"\\s])(?=[A-Za-z][A-Za-z0-9+.-]*://)|(?<=<)(?=//)|(?<=[,\\s])(?=<)",
+    x,
+    perl = TRUE,
+    useBytes = TRUE
+  )[[1L]]
+  if (starts[1L] == -1L) {
+    return(x)
+  }
+  bytes <- charToRaw(x)
+  from <- unique(c(1L, as.integer(starts)))
+  to <- c(from[-1L] - 1L, length(bytes))
+  pieces <- vapply(
+    seq_along(from),
+    function(k) {
+      piece <- rawToChar(bytes[from[k]:to[k]])
+      Encoding(piece) <- Encoding(x)
+      zu_redact_url(piece)
+    },
+    character(1)
+  )
+  paste(pieces, collapse = "")
 }

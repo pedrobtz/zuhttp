@@ -1741,9 +1741,12 @@ never a prefix, and the name keeps its original spelling. The redactor does not 
 the malformed URL is the one an error is about — and anchors the scheme
 match. The fragment is redacted as the query is, and
 so is a URL in the value of any displayed header, whatever its name (D-113);
-a header value of undeclared bytes that may hold one is hidden whole. Known
-gaps: a URL nested inside a query value is not descended into, and userinfo is
-found only when the value starts with the URL, so not in `Link`'s `<...>`.
+a header value of undeclared bytes that may hold one is hidden whole. A value
+with several URLs, such as `Link`, has each of them redacted (#381). In a
+fragment a name also starts after `/`, `!` or `#`, as client-side routes are
+written. A form body over 1 MiB becomes `<redacted>` without being copied.
+Known gap: outside a header value, a URL nested inside a query value is not
+descended into; percent-encoded, it is not in a header value either.
 
 #### 42.2 Where it applies
 

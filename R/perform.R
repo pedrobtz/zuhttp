@@ -423,7 +423,8 @@ resolve_request <- function(req, client) {
 #' or sending it to a parallel worker does not carry the credentials that were
 #' sent. The headers and URL parameters listed in [zu_redact_headers()] and
 #' [zu_redact_params()] read `<redacted>` there, as do the same parameters in
-#' a form body, and a proxy URL has no user name or password. To send a
+#' a form body, and a proxy URL has no user name or password. A form body over
+#' 1 MiB is replaced whole. To send a
 #' request again, keep the one you built: performing `resp$request` would not
 #' send the credentials.
 #'
