@@ -33,7 +33,7 @@ genuinely ask when a certificate works in a browser and not here.
 
 ``` r
 zu_info()
-#> zuhttp 0.1.1.9000
+#> zuhttp 0.1.2
 #> 
 #> HTTP:               HTTP/1.1, HTTP/2
 #> TLS backend:        openssl

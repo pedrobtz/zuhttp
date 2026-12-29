@@ -56,9 +56,9 @@ credentials that were sent. The headers and URL parameters listed in
 and
 [`zu_redact_params()`](https://pedrobtz.github.io/zuhttp/reference/zu_redact_params.md)
 read `<redacted>` there, as do the same parameters in a form body, and a
-proxy URL has no user name or password. To send a request again, keep
-the one you built: performing `resp$request` would not send the
-credentials.
+proxy URL has no user name or password. A form body over 1 MiB is
+replaced whole. To send a request again, keep the one you built:
+performing `resp$request` would not send the credentials.
 
 Some values are kept as they are: a JSON, raw or file body, a header or
 parameter that is not listed, and a function given to

@@ -1,27 +1,26 @@
 # Changelog
 
-## zuhttp (development version)
+## zuhttp 0.1.2
 
-- Security: AWS and Google Cloud presigned URLs, and the headers that
-  carry session tokens and encryption keys to AWS, Google Cloud and
-  Azure storage, are now redacted wherever zuhttp prints, records or
-  reports a request
-  ([\#368](https://github.com/pedrobtz/zuhttp/issues/368)). The same
-  headers are no longer sent on when a redirect leads to another origin;
-  before, `x-amz-security-token` was. Cassettes recorded with an earlier
-  version may hold these values: delete them, record them again, and
-  replace any credential that was shared.
+This release fixes several ways in which zuhttp could disclose a
+credential, and two problems with its macOS binaries. Cassettes and
+saved responses made with an earlier version may hold credentials:
+delete them, record or save them again, and replace any credential that
+was shared.
 
-- Security: a secret in a URL that is a header’s value, such as a
-  `Location` leading to a presigned URL, is now redacted wherever
-  headers are printed or recorded, and so is a secret in a URL’s
-  fragment, where OAuth’s implicit flow returns a token
-  ([\#370](https://github.com/pedrobtz/zuhttp/issues/370)).
-  [`zu_resp_header()`](https://pedrobtz.github.io/zuhttp/reference/zu_resp.md)
-  still returns the real value, except from a replayed cassette.
+### Security fixes
 
-- Security: the request that a response keeps, `resp$request`, is now a
-  redacted copy
+- A redirect to another origin no longer carries the headers that hold
+  session tokens and encryption keys for AWS, Google Cloud and Azure
+  storage. Before, `x-amz-security-token` was sent to the new host
+  ([\#368](https://github.com/pedrobtz/zuhttp/issues/368)).
+
+- Those headers, and the signature, credential and token in an AWS or
+  Google Cloud presigned URL, are redacted wherever zuhttp prints,
+  records or reports a request
+  ([\#368](https://github.com/pedrobtz/zuhttp/issues/368)).
+
+- The request that a response keeps, `resp$request`, is a redacted copy
   ([\#359](https://github.com/pedrobtz/zuhttp/issues/359)). Before,
   saving a response with
   [`saveRDS()`](https://rdrr.io/r/base/readRDS.html), or sending it to a
@@ -29,9 +28,22 @@
   URL secrets, proxy password and form fields that were sent. Code that
   read a secret from `resp$request` now gets `<redacted>`, and
   performing `resp$request` again does not send the credentials: keep
-  the request you built. Responses saved with an earlier version may
-  hold these values: delete them, and replace any credential that was
-  shared.
+  the request you built.
+
+- Secrets in URLs held in other headers, such as `Location` and `Link`,
+  are redacted, and so are secrets in a URL’s fragment, where OAuth’s
+  implicit flow returns a token
+  ([\#370](https://github.com/pedrobtz/zuhttp/issues/370),
+  [\#381](https://github.com/pedrobtz/zuhttp/issues/381),
+  [\#383](https://github.com/pedrobtz/zuhttp/issues/383)).
+  [`zu_resp_header()`](https://pedrobtz.github.io/zuhttp/reference/zu_resp.md)
+  still returns the real value, except from a replayed cassette.
+
+- Secret trailers are redacted in conditions and hook payloads, as they
+  already were in cassettes
+  ([\#383](https://github.com/pedrobtz/zuhttp/issues/383)).
+
+### Bug fixes
 
 - On macOS, zuhttp no longer needs a function of clang’s runtime library
   ([\#364](https://github.com/pedrobtz/zuhttp/issues/364)). Posit
