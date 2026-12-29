@@ -165,6 +165,7 @@ accepted when that work package's PR merges.
 | D-111 | **A version is tagged when it is submitted, and the tag follows the last submission.** Committing `CRAN-SUBMISSION` runs `cran-release.yaml` (r-actions' `cran-release.yml`), which tags the commit the file names with the bare version (`0.1.0`), publishes the GitHub release from that version's `NEWS.md` section and opens the `.9000` bump pull request; a resubmission of the same version moves the tag. Supersedes D-82's "tagged only after CRAN accepts it": D-82 predates the shared workflow (r-actions, 2026-11-04), and a manual post-acceptance tag is the step zukomp skipped for three weeks. CRAN refuses a version it already publishes, so the last submission of a version is the only one it can have accepted. The bump pull request still merges only after acceptance | Accepted (maintainer, 2026-11-12) | 47 | M0 |
 | D-112 | **Cloud object stores' credentials are defaults of §42.1.** Matching is exact, so `X-Amz-Signature` was not `signature`: presigned URLs and AWS session tokens printed in clear, and by D-79 the token headers followed a redirect to another origin. The names are listed rather than matched by prefix, because their neighbours (`X-Amz-Date`, the key's MD5) are what a signing error is debugged with | Accepted 2026-12-29 (#368) | 19.2, 42.1 | — |
 | D-113 | **A URL in a header's value is redacted, and so is a URL's fragment.** `Location`, `Referer`, `Link` and `x-ms-copy-source` printed presigned URLs whole. Every displayed value goes through the URL redactor, not a list of names, since any header may hold a URL and the redactor leaves other text alone. OAuth's implicit flow returns its token in `Location`'s fragment, which was copied untouched. The accessors still return the real value | Accepted 2026-12-29 (#370) | 42.1, 42.2 | — |
+| D-114 | **The request a response keeps is a redacted copy.** `resp$request` held the request as sent, so `saveRDS()`, or sending the response to a parallel worker, wrote out every credential that printing hid. It now goes through the one request walker. Keeping only the method and URL was the alternative; the copy keeps the resolved policy and the body for whoever debugs the response. Code that read a secret from `resp$request`, or performed it again, now meets `<redacted>` | Accepted 2026-12-29 (maintainer, #359) | 42.2, 42.3 | — |
 
 ---
 
@@ -1750,12 +1751,22 @@ form body is redacted as bytes; a NUL in it is dropped first (review #177).
 
 `print()`/`format()` of requests and responses; condition messages and
 payloads; trace and hook payloads; cassettes; `zu_resp_url()` (D-52); verbose
-output. The one exception is the caller asking for their own header by name.
+output; the request a response keeps, `resp$request` (D-114). The one
+exception is the caller asking for their own header by name.
+
+`resp$request` is there because `serialize()` writes every field of a
+response. The response's own fields are what the transport returned,
+`Set-Cookie` included. Three things in the kept request are not redacted, at
+this egress or any other: a body that is not a form, a name §42.1 does not
+list, and the variables a callback or body function can see, which
+`serialize()` writes with the function.
 
 #### 42.3 Implementation constraint
 
-Redaction happens in the formatting layer; a redacted request stays
-executable.
+Redaction works on a copy. The caller's request and the one a transport is
+given keep the real values, so both stay executable. The copy a response
+keeps (D-114) is a record and is not meant to be performed again. Redaction
+runs on every response, after the server has answered, so it must not raise.
 
 #### 42.4 Testing
 

@@ -92,6 +92,7 @@ they know the answer only for the cases someone thought of.
 | Response text charset, decode              | the §31.7 chain against known Latin-1 bytes, hand-written                                                        | tests/testthat/test-response.R                                        |
 | Cassette (`zu_record()`), write and read   | round trip: record, replay in a fresh session                                                                    | tests/testthat/test-record.R                                          |
 | Redaction, every §42.2 egress              | a canary credential is absent from every egress; fuzz asserts no userinfo survives                               | tests/testthat/test-redact.R, ctest/test_redact.c, fuzz/fuzz_redact.c |
+| Serialised response, emit                  | the bytes `serialize()` writes hold no credential that the server, or the mock, did receive                      | tests/testthat/test-redact.R "#359": mock, cassette, raw server; buffered and streamed |
 | Trace output                               | hand-written cases: truncation marker, UTF-8-safe cut, redaction                                                 | ctest/test_trace.c, tests/testthat/test-trace.R                       |
 <!-- markdownlint-enable MD013 -->
 

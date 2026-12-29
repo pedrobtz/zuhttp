@@ -30,6 +30,23 @@ The boundary between building a request and touching the network
 (§31.1 principle 2). Client configuration is merged into the request here,
 by the rules in \code{\link[=zu_client]{zu_client()}} and §31.9.
 }
+\section{The request a response keeps}{
+
+\code{resp$request} is a redacted copy of the request, so that saving a response
+or sending it to a parallel worker does not carry the credentials that were
+sent. The headers and URL parameters listed in \code{\link[=zu_redact_headers]{zu_redact_headers()}} and
+\code{\link[=zu_redact_params]{zu_redact_params()}} read \verb{<redacted>} there, as do the same parameters in
+a form body, and a proxy URL has no user name or password. To send a
+request again, keep the one you built: performing \code{resp$request} would not
+send the credentials.
+
+Some values are kept as they are: a JSON, raw or file body, a header or
+parameter that is not listed, and a function given to \code{\link[=zu_req_callback]{zu_req_callback()}}
+or \code{\link[=zu_body_stream]{zu_body_stream()}} together with the variables it can see. The
+response's own headers and body are what the server sent, \code{Set-Cookie}
+included.
+}
+
 \examples{
 fake <- zu_mock_transport(function(req) zu_response(status = 204L))
 zu_perform(zu_request("DELETE", "https://example.com/x"),

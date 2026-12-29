@@ -46,3 +46,66 @@ expect_no_canary <- function(x, label) {
     info = paste("canary leaked via", label)
   )
 }
+
+# #359: a request with a credential of its own in every place §42.1 covers,
+# so that a leak names the place it came from. The proxy is given as
+# userinfo; `proxy` is its host and port, without a scheme.
+CANARY_PLACES <- c(
+  "request-header",
+  "client-header",
+  "client-query",
+  "url-query",
+  "proxy",
+  "form-body"
+)
+
+canary_at <- function(place) paste0(CANARY, "-", place)
+
+# base64("u:hunter2-DO-NOT-LEAK-proxy"), what Proxy-Authorization carries.
+CANARY_PROXY_BASIC <- "dTpodW50ZXIyLURPLU5PVC1MRUFLLXByb3h5"
+
+canary_client <- function(transport, proxy = "proxy.test:3128") {
+  zu_client(
+    headers = c("X-Api-Key" = canary_at("client-header")),
+    query = list(api_key = canary_at("client-query")),
+    proxy = paste0("http://u:", canary_at("proxy"), "@", proxy),
+    timeout = 20,
+    pool = NULL,
+    transport = transport
+  )
+}
+
+canary_request <- function() {
+  req <- zu_request(
+    "POST",
+    paste0("http://origin.test/login?access_token=", canary_at("url-query"))
+  )
+  req <- zu_headers(
+    req,
+    Authorization = paste("Bearer", canary_at("request-header"))
+  )
+  zu_body_form(req, list(user = "me", password = canary_at("form-body")))
+}
+
+# The bytes saveRDS() writes and a parallel worker is sent. deep_strings()
+# skips functions and environments; serialize() does not.
+expect_no_canary_bytes <- function(x, label) {
+  bytes <- serialize(x, NULL)
+  for (needle in c(canary_at(CANARY_PLACES), CANARY_PROXY_BASIC, CANARY)) {
+    expect_false(
+      raw_contains(bytes, needle),
+      info = paste(needle, "serialised with", label)
+    )
+  }
+}
+
+# The counterpart: the transport was given every real credential.
+expect_every_canary <- function(req, label) {
+  sent <- deep_strings(unclass(req))
+  for (place in CANARY_PLACES) {
+    expect_true(
+      any(grepl(canary_at(place), sent, fixed = TRUE)),
+      info = paste(place, "credential did not reach", label)
+    )
+  }
+}

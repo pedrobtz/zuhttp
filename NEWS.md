@@ -14,6 +14,15 @@
   flow returns a token (#370). `zu_resp_header()` still returns the real
   value, except from a replayed cassette.
 
+* Security: the request that a response keeps, `resp$request`, is now a
+  redacted copy (#359). Before, saving a response with `saveRDS()`, or sending
+  it to a parallel worker, also wrote out the `Authorization` header, cookies,
+  URL secrets, proxy password and form fields that were sent. Code that read a
+  secret from `resp$request` now gets `<redacted>`, and performing
+  `resp$request` again does not send the credentials: keep the request you
+  built. Responses saved with an earlier version may hold these values: delete
+  them, and replace any credential that was shared.
+
 # zuhttp 0.1.1
 
 * zuhttp installs again on macOS when built against an SDK older than
