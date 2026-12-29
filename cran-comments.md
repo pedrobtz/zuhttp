@@ -1,13 +1,16 @@
 ## Submission
 
-This update fixes the installation failure on CRAN's `r-release-macos-x86_64`,
-`r-oldrel-macos-arm64` and `r-oldrel-macos-x86_64` check flavours. Those
-builders compile against the macOS 11 SDK, which does not declare the
-'Network.framework' HTTP CONNECT functions that 0.1.0 called. The calls are now
-compiled only when the SDK declares them; without them, HTTPS through a proxy
-is refused with a classed error, as it already was at run time before macOS 14.
-The fix was checked by compiling against the macOS 12.1 SDK, which also lacks
-those functions.
+This update fixes security problems in 0.1.1. On a redirect to another host,
+0.1.1 passed on headers that hold cloud storage session tokens and encryption
+keys. It also showed credentials of presigned URLs in printed output and error
+messages, and kept a request's credentials in the response object, so that
+saving a response saved them. The issues are public, which is why we would
+rather not wait for the usual interval between updates.
+
+It also changes how the macOS build finds the 'Network.framework' HTTP CONNECT
+functions, which 0.1.1 compiled out for CRAN's older macOS SDKs: they are now
+looked up at run time, so HTTPS through a proxy works in those binaries on
+macOS 14 and later.
 
 ## R CMD check results
 
@@ -18,8 +21,8 @@ those functions.
 `R CMD check --as-cran` on GitHub Actions, through the reusable workflows in
 <https://github.com/pedrobtz/r-actions>:
 
-* macOS (latest), R release — the Network.framework backend, plus a
-  build of that backend as a pre-macOS 14 SDK builds it
+* macOS (latest), R release — the Network.framework backend, plus an
+  install with macOS 11 as the deployment target
 * Windows (latest), R release and R-devel — the Schannel backend
 * Ubuntu 24.04, R release and oldrel-1 — the OpenSSL backend
 * R-hub containers matching CRAN's r-devel Linux flavours: `clang23`
@@ -31,6 +34,11 @@ and, on the compiled code: UBSan (clang and gcc) and ASan (R-hub
 `clang-asan`, `gcc-asan`), valgrind with `--leak-check=full`, rchk, LTO,
 `gctorture`, GCC `-fanalyzer`, and CRAN's `rcnst`, `rlibro` and `vnu`
 checks.
+
+## Reverse dependencies
+
+One CRAN package depends on zuhttp: 'imf.data'. Its 0.3.0 passes
+`R CMD check` with this version, with no errors, warnings or notes.
 
 ## Notes for the reviewer
 
