@@ -417,6 +417,21 @@ resolve_request <- function(req, client) {
 #' @return A `zu_response`. By default a 4xx or 5xx status raises a condition
 #'   instead; see [zu_resp_check()] and `check = FALSE`. With `stream = TRUE`
 #'   the body is not read and the condition is raised after aborting it.
+#'
+#' @section The request a response keeps:
+#' `resp$request` is a redacted copy of the request, so that saving a response
+#' or sending it to a parallel worker does not carry the credentials that were
+#' sent. The headers and URL parameters listed in [zu_redact_headers()] and
+#' [zu_redact_params()] read `<redacted>` there, as do the same parameters in
+#' a form body, and a proxy URL has no user name or password. To send a
+#' request again, keep the one you built: performing `resp$request` would not
+#' send the credentials.
+#'
+#' Some values are kept as they are: a JSON, raw or file body, a header or
+#' parameter that is not listed, and a function given to [zu_req_callback()]
+#' or [zu_body_stream()] together with the variables it can see. The
+#' response's own headers and body are what the server sent, `Set-Cookie`
+#' included.
 #' @export
 #' @examples
 #' fake <- zu_mock_transport(function(req) zu_response(status = 204L))
@@ -526,7 +541,10 @@ zu_perform <- function(req, client = zu_default_client(), stream = FALSE) {
   # Without the pool: a response is a value, and holding the live pool's
   # external pointer kept every idle connection reachable for as long as any
   # response was, and made identical() on two responses compare pointers.
-  resp$request <- r
+  # Redacted, because a response is saved and sent to parallel workers, and
+  # serialize() writes what print() hides (#359, D-114). Nothing below or in
+  # the accessors needs the real values; `r` still has them.
+  resp$request <- redact_request_fields(r)
   resp$request$pool <- NULL
   if (is.null(resp$redirects)) {
     resp$redirects <- 0L

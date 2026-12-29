@@ -3,10 +3,10 @@
 # The policy itself is in C (src/zuh_redact.c) so that there is ONE definition
 # applied at every egress. These are the R-visible entry points.
 #
-# §42.3: nothing here mutates a request. Redaction is a property of the
-# formatting layer — a redacted request must still be executable, and storing
-# "<redacted>" into one would produce a client that fails authentication in
-# confusing ways.
+# §42.3: nothing here mutates the caller's request or the one a transport is
+# given. Storing "<redacted>" into either would produce a client that fails
+# authentication in confusing ways. The request a response keeps is a redacted
+# copy (D-114): a record of what was asked, not something to perform again.
 
 zu_redact_opt <- function(name, default = character()) {
   v <- getOption(name, default)
@@ -137,12 +137,21 @@ is_form_body <- function(req) {
   }
   h <- req$headers
   ct <- h[tolower(names(h) %||% character()) == "content-type"]
-  any(grepl("application/x-www-form-urlencoded", tolower(ct), fixed = TRUE))
+  # As bytes: tolower() raises on a value that is not valid text, and every
+  # response redacts its request, so that would fail a request already
+  # answered (#359).
+  any(grepl(
+    "application/x-www-form-urlencoded",
+    ct,
+    ignore.case = TRUE,
+    useBytes = TRUE
+  ))
 }
 
 # Every field of a request that §42.2 counts as an egress, redacted for
-# display. The one request walker: printing, conditions, hooks and cassettes
-# all go through it, so a field covered for one is covered for all.
+# display. The one request walker: printing, conditions, hooks, cassettes and
+# the request a response keeps all go through it, so a field covered for one
+# is covered for all.
 redact_request_fields <- function(req) {
   if (is.null(req)) {
     return(NULL)

@@ -318,6 +318,16 @@ zuh_nwrx: $(NWSRC) tls_eof/nwrx.c
 tls-rx-nw: zuh_nwrx
 	NWRX=$(CURDIR)/zuh_nwrx tls_eof/nwrx.sh
 
+# D-115: proxied HTTPS when Network.framework's HTTP CONNECT functions are
+# there, when any of them is not, and when they fail. Loopback only. Like
+# nwrx.c it includes the backend source, here to replace dlsym().
+zuh_nwproxy: $(NWSRC) tls_eof/nwproxy.c
+	$(CC) $(ENGBASE) $(URIFLAGS) -Werror=incompatible-function-pointer-types -o $@ $(filter-out $(SRC)/zuh_tls_nw.c,$(NWSRC)) tls_eof/nwproxy.c \
+	      -framework Network -framework Security -framework CoreFoundation -lz $(NETLIBS)
+
+tls-proxy-nw: zuh_nwproxy
+	./zuh_nwproxy
+
 zuh_tlseof_nw_asan: $(NWSRC) tls_eof/drive.c
 	$(CC) $(ENGBASE) $(SANFLAGS) $(URIFLAGS) -o $@ $(NWSRC) tls_eof/drive.c \
 	      -framework Network -framework Security -framework CoreFoundation -lz $(NETLIBS)
@@ -326,7 +336,7 @@ tls-fork-nw-asan: zuh_tlseof_nw_asan
 	$(SANENV) DRIVE=$(CURDIR)/zuh_tlseof_nw_asan tls_eof/fork.sh
 
 clean:
-	rm -rf zuh_ctest zuh_ctest_asan zuh_tlstest zuh_engtest zuh_engtest_nw zuh_engtest_sch zuh_tlseof zuh_tlseof_asan zuh_tlseof_nw zuh_tlseof_nw_asan zuh_nwrx \
+	rm -rf zuh_ctest zuh_ctest_asan zuh_tlstest zuh_engtest zuh_engtest_nw zuh_engtest_sch zuh_tlseof zuh_tlseof_asan zuh_tlseof_nw zuh_tlseof_nw_asan zuh_nwrx zuh_nwproxy \
 	      zuh_tlstest_asan zuh_engtest_asan zuh_engtest_nw_asan *.dSYM build build-asan *.o
 
-.PHONY: all run strict asan clean tls tls-asan tls-eof tls-eof-asan tls-fork-nw tls-fork-nw-asan tls-rx-nw engine engine-asan engine-nw-asan engine-nw engine-sch tls-eof-sch
+.PHONY: all run strict asan clean tls tls-asan tls-eof tls-eof-asan tls-fork-nw tls-fork-nw-asan tls-rx-nw tls-proxy-nw engine engine-asan engine-nw-asan engine-nw engine-sch tls-eof-sch

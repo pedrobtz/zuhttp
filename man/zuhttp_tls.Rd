@@ -107,8 +107,9 @@ deliberately.
 On macOS the TLS engine is Network.framework, which opens the connection
 and runs the proxy's \code{CONNECT} itself. Its API for that starts with
 \strong{macOS 14}: on macOS 11 to 13, HTTPS through a proxy raises
-\code{zu_proxy_error} saying so, rather than going direct. Plain \verb{http://}
-through a proxy, and direct HTTPS, work on every macOS R supports.
+\code{zu_proxy_error} saying so, rather than going direct. The macOS that runs
+R decides, not the one \code{zuhttp} was built on. Plain \verb{http://} through a
+proxy, and direct HTTPS, work on every macOS R supports.
 
 Three smaller differences. A proxy that refuses the tunnel is reported as
 refused but without its HTTP status, which Network.framework does not pass

@@ -674,6 +674,155 @@ test_that("the canary does not reach zu_resp_url() (§42.2, §42.4)", {
   )
 })
 
+test_that("the canary does not survive in a serialised response (#359, §42.2)", {
+  # Printing a response redacted the request it answers; saving the response,
+  # or sending it to a parallel worker, wrote that request's credentials out.
+  rec <- new.env()
+  api <- canary_client(null_transport(rec))
+  req <- canary_request()
+  for (stream in c(FALSE, TRUE)) {
+    rec$req <- NULL
+    r <- zu_perform(req, client = api, stream = stream)
+    expect_every_canary(rec$req, "the mock transport")
+    expect_no_canary_bytes(r, paste("a mock response, stream =", stream))
+
+    # Redacted, not dropped: what was asked for is still there to read.
+    kept <- r$request
+    expect_s3_class(kept, "zu_request")
+    expect_identical(kept$method, "POST")
+    expect_identical(kept$headers[["Authorization"]], "<redacted>")
+    expect_match(kept$url, "access_token=<redacted>", fixed = TRUE)
+    expect_match(rawToChar(kept$body), "user=me", fixed = TRUE)
+    expect_identical(kept$resolved$proxy, "http://proxy.test:3128")
+    expect_identical(kept$resolved$timeout, 20)
+  }
+
+  # A proxy set on the request is held twice, in its policy and resolved.
+  px <- paste0("u:", canary_at("proxy"), "@proxy.test:3128")
+  r <- zu_get("http://origin.test/", proxy = px, client = api)
+  expect_identical(rec$req$resolved$proxy, px)
+  expect_no_canary_bytes(r, "a response to a request with its own proxy")
+
+  # The caller's request is untouched (§42.3), so it can be performed again.
+  expect_identical(req, canary_request())
+})
+
+test_that("the canary does not survive in a serialised response from a cassette (#359)", {
+  dir <- cassette_dir()
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  rec <- new.env()
+  recording <- zu_cassette_transport(dir, "c", transport = null_transport(rec))
+  replaying <- zu_cassette_transport(dir, "c", mode = "replay")
+  for (stream in c(FALSE, TRUE)) {
+    r <- zu_perform(
+      canary_request(),
+      client = canary_client(recording),
+      stream = stream
+    )
+    expect_no_canary_bytes(r, "a recorded response")
+    r <- zu_perform(
+      canary_request(),
+      client = canary_client(replaying),
+      stream = stream
+    )
+    expect_true(r$replayed)
+    expect_no_canary_bytes(r, "a replayed response")
+  }
+  expect_every_canary(rec$req, "the transport being recorded")
+})
+
+test_that("the canary does not survive in a serialised response from a server (#359)", {
+  # The raw server stands in for the proxy, so one recorded request shows
+  # every credential on the wire.
+  ok <- crlf(
+    "HTTP/1.1 200 OK",
+    "Content-Length: 5",
+    "Connection: close",
+    "",
+    "hello"
+  )
+  with_raw_server_seq(ok, function(srv) {
+    api <- canary_client(
+      zuhttp:::zu_native_transport(),
+      proxy = sub("^http://", "", srv$url)
+    )
+    whole <- zu_perform(zu_req_trace(canary_request()), client = api)
+    expect_identical(zu_resp_text(whole), "hello")
+    expect_true(zu_resp_connection(whole)$proxy_used)
+    expect_no_canary_bytes(whole, "a buffered response")
+
+    streamed <- zu_perform(canary_request(), client = api, stream = TRUE)
+    expect_no_canary_bytes(streamed, "a streamed response, unread")
+    expect_identical(rawToChar(zu_resp_read(streamed)), "hello")
+    expect_length(zu_resp_read(streamed), 0L)
+    expect_no_canary_bytes(streamed, "a streamed response, read")
+
+    seen <- srv$seen()
+    expect_length(seen, 2L)
+    on_the_wire <- c(
+      canary_at(setdiff(CANARY_PLACES, "proxy")),
+      CANARY_PROXY_BASIC
+    )
+    for (request in seen) {
+      for (needle in on_the_wire) {
+        expect_true(raw_contains(request, needle), info = needle)
+      }
+    }
+  })
+})
+
+test_that("userinfo in a URL is refused, so no response can keep it (#359, D-110)", {
+  rec <- new.env()
+  api <- zu_client(transport = null_transport(rec))
+  url <- paste0("https://u:", CANARY, "@h.test/")
+  e <- tryCatch(zu_get(url, client = api), error = identity)
+  expect_s3_class(e, "zu_url_error")
+  expect_null(rec$req) # nothing was sent
+  expect_no_canary_bytes(e, "the refusal")
+})
+
+test_that("a request without a credential is kept as it was sent (#359)", {
+  rec <- new.env()
+  req <- zu_request("PUT", "https://h.test/a%20b?q=%C3%A9&page=2#top")
+  req <- zu_headers(zu_body_json(req, list(a = 1)), Accept = "text/*; q=0.5")
+  r <- zu_perform(req, client = zu_client(transport = null_transport(rec)))
+  sent <- rec$req
+  # What the transport alone is given.
+  sent[c("pool", "attempt", "attempt_budget")] <- NULL
+  expect_identical(r$request, sent)
+})
+
+test_that("the response's own fields stay as the server sent them (#359, §42.3)", {
+  api <- zu_client(
+    headers = c(Authorization = paste("Bearer", CANARY)),
+    transport = zu_mock_transport(function(req) {
+      zu_response(200L, c("Set-Cookie" = "s=live"), url = "https://h/?token=t")
+    })
+  )
+  r <- zu_get("https://h/", client = api)
+  expect_identical(zu_resp_header(r, "set-cookie"), "s=live")
+  expect_identical(r$url, "https://h/?token=t")
+  expect_no_canary_bytes(r, "a response with secrets of its own")
+})
+
+test_that("a Content-Type of undeclared bytes does not fail a request that was sent (#359)", {
+  # Every response now redacts its request, so an error in the redactor would
+  # replace the answer to a request the server has already acted on.
+  ct <- "application/x-www-form-urlencoded; x=caf\xe9"
+  declared <- ct
+  Encoding(declared) <- "bytes"
+  for (type in list(ct, declared)) {
+    req <- zu_body_raw(
+      zu_request("POST", "https://h.test/"),
+      charToRaw(paste0("password=", canary_at("form-body")))
+    )
+    req <- zu_headers(req, "Content-Type" = type)
+    r <- zu_perform(req, client = zu_client(transport = null_transport()))
+    expect_identical(zu_resp_status(r), 200L)
+    expect_no_canary_bytes(r, "a form body under a Content-Type of bytes")
+  }
+})
+
 test_that("every §42.2 egress now has a canary arm", {
   # §42.4 calls this "a regression class that reappears every time a new
   # output path is added", so the list is checked against this file's own
@@ -690,7 +839,8 @@ test_that("every §42.2 egress now has a canary arm", {
     "§35.3 trace",
     "zu_resp_url()",
     "proxy URL",
-    "URL that does not parse"
+    "URL that does not parse",
+    "serialised response"
   )
   src <- readLines(test_path("test-redact.R"), encoding = "UTF-8")
   names <- regmatches(src, regexpr('^test_that\\("[^"]*', src))

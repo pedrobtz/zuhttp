@@ -165,6 +165,8 @@ accepted when that work package's PR merges.
 | D-111 | **A version is tagged when it is submitted, and the tag follows the last submission.** Committing `CRAN-SUBMISSION` runs `cran-release.yaml` (r-actions' `cran-release.yml`), which tags the commit the file names with the bare version (`0.1.0`), publishes the GitHub release from that version's `NEWS.md` section and opens the `.9000` bump pull request; a resubmission of the same version moves the tag. Supersedes D-82's "tagged only after CRAN accepts it": D-82 predates the shared workflow (r-actions, 2026-11-04), and a manual post-acceptance tag is the step zukomp skipped for three weeks. CRAN refuses a version it already publishes, so the last submission of a version is the only one it can have accepted. The bump pull request still merges only after acceptance | Accepted (maintainer, 2026-11-12) | 47 | M0 |
 | D-112 | **Cloud object stores' credentials are defaults of §42.1.** Matching is exact, so `X-Amz-Signature` was not `signature`: presigned URLs and AWS session tokens printed in clear, and by D-79 the token headers followed a redirect to another origin. The names are listed rather than matched by prefix, because their neighbours (`X-Amz-Date`, the key's MD5) are what a signing error is debugged with | Accepted 2026-12-29 (#368) | 19.2, 42.1 | — |
 | D-113 | **A URL in a header's value is redacted, and so is a URL's fragment.** `Location`, `Referer`, `Link` and `x-ms-copy-source` printed presigned URLs whole. Every displayed value goes through the URL redactor, not a list of names, since any header may hold a URL and the redactor leaves other text alone. OAuth's implicit flow returns its token in `Location`'s fragment, which was copied untouched. The accessors still return the real value | Accepted 2026-12-29 (#370) | 42.1, 42.2 | — |
+| D-114 | **The request a response keeps is a redacted copy.** `resp$request` held the request as sent, so `saveRDS()`, or sending the response to a parallel worker, wrote out every credential that printing hid. It now goes through the one request walker. Keeping only the method and URL was the alternative; the copy keeps the resolved policy and the body for whoever debugs the response. Code that read a secret from `resp$request`, or performed it again, now meets `<redacted>` | Accepted 2026-12-29 (maintainer, #359) | 42.2, 42.3 | — |
+| D-115 | **Network.framework's HTTP CONNECT functions are looked up at run time**, with `dlsym()`, through types zuhttp declares itself; a test holds those types to the SDK's. The macOS that runs zuhttp then decides, not the SDK that built it. A direct call does not compile on the macOS 11 SDK of CRAN's Intel and oldrel builders (#356). Compiled out there, it left binaries that refused proxied HTTPS on every macOS and blamed the user's (#365). Guarded by `__builtin_available`, it needs a function of clang's runtime library when the deployment target is below 14; Posit Package Manager's binary lacked that function and did not load (#364). All three functions or a refusal: the macOS 12 and 13 SDKs list `nw_proxy_config_set_username_and_password`, undocumented, without the other two | Accepted 2026-12-29 (#364, #365) | 13.2, 20.3 | — |
 
 ---
 
@@ -523,7 +525,10 @@ it: for HTTPS, Network.framework no longer needs our socket.
   proxy (§20.1–§20.2) and passes the chosen proxy, with Basic credentials,
   into the connection. On macOS 11–13 a proxied HTTPS hop raises
   `zu_proxy_error` saying it needs macOS 14. Direct HTTPS and all HTTP work on
-  every macOS that R supports.
+  every macOS that R supports. The three functions this takes are looked up
+  with `dlsym()`, so the macOS that runs zuhttp decides, not the SDK that built
+  it (D-115). If one is missing, or Network.framework returns no proxy object,
+  the hop is refused before anything is sent.
 - **DNS becomes cancellable on macOS for free** (F-16). D-59's helper thread
   is for Linux and Windows only.
 - **Trust code carries over.** `ca_file`, `ca_extra`, revocation and pinning
@@ -961,13 +966,13 @@ resolved per hop, so a redirect across a `NO_PROXY` boundary goes the right
 way.
 
 On macOS the CONNECT for HTTPS is Network.framework's
-(`nw_proxy_config_create_http_connect`, macOS 14+, D-71). zuhttp still
-decides whether a hop is proxied and which proxy to use. On macOS 11–13 a
-proxied HTTPS hop raises `zu_proxy_error` naming the version. Two things
-differ from the other backends: a refusal other than 407 carries no proxy
-status, which Network.framework does not report; and with `proxy = FALSE`
-the request may still use a *system* proxy when a direct connection fails
-(F-20), documented in `?zuhttp_tls` rather than closed.
+(`nw_proxy_config_create_http_connect`, macOS 14+, looked up at run time;
+D-71, D-115). zuhttp still decides whether a hop is proxied and which proxy to
+use. On macOS 11–13 a proxied HTTPS hop raises `zu_proxy_error` naming the
+version. Two things differ from the other backends: a refusal other than 407
+carries no proxy status, which Network.framework does not report; and with
+`proxy = FALSE` the request may still use a *system* proxy when a direct
+connection fails (F-20), documented in `?zuhttp_tls` rather than closed.
 
 #### 20.4 Credentials
 
@@ -1750,12 +1755,22 @@ form body is redacted as bytes; a NUL in it is dropped first (review #177).
 
 `print()`/`format()` of requests and responses; condition messages and
 payloads; trace and hook payloads; cassettes; `zu_resp_url()` (D-52); verbose
-output. The one exception is the caller asking for their own header by name.
+output; the request a response keeps, `resp$request` (D-114). The one
+exception is the caller asking for their own header by name.
+
+`resp$request` is there because `serialize()` writes every field of a
+response. The response's own fields are what the transport returned,
+`Set-Cookie` included. Three things in the kept request are not redacted, at
+this egress or any other: a body that is not a form, a name §42.1 does not
+list, and the variables a callback or body function can see, which
+`serialize()` writes with the function.
 
 #### 42.3 Implementation constraint
 
-Redaction happens in the formatting layer; a redacted request stays
-executable.
+Redaction works on a copy. The caller's request and the one a transport is
+given keep the real values, so both stay executable. The copy a response
+keeps (D-114) is a record and is not meant to be performed again. Redaction
+runs on every response, after the server has answered, so it must not raise.
 
 #### 42.4 Testing
 
