@@ -149,6 +149,21 @@ void suite_redact(void) {
     ZUH_CHECK(red_exact(&p, "https://h/#section-2", "https://h/#section-2"));
     ZUH_CHECK(red_exact(&p, "https://h/#", "https://h/#"));
 
+    ZUH_CASE("a fragment's own route, and a URL without a scheme (#383)");
+    ZUH_CHECK(red_exact(&p, "https://h/#/token=S&p=2", "https://h/#/token=<redacted>&p=2"));
+    ZUH_CHECK(red_exact(&p, "https://h/#!token=S", "https://h/#!token=<redacted>"));
+    ZUH_CHECK(red_exact(&p, "https://h/#/cb#token=S", "https://h/#/cb#token=<redacted>"));
+    ZUH_CHECK(red_exact(&p, "https://h/#/page=/token", "https://h/#/page=/token"));
+    /* In a query those characters are part of the name. */
+    ZUH_CHECK(red_exact(&p, "https://h/?a/token=S", "https://h/?a/token=S"));
+    ZUH_CHECK(red_exact(&p, "//u:S@h/x?token=S", "//h/x?token=<redacted>"));
+    ZUH_CHECK(red_exact(&p, "//u:S@h", "//h"));
+    ZUH_CHECK(red_exact(&p, "//h/x@y", "//h/x@y"));
+    ZUH_CHECK(red_exact(&p, "// ask me@h", "// ask me@h"));   /* text, not a URL */
+    ZUH_CHECK(red_exact(&p, "/x//u:p@h", "/x//u:p@h"));
+    ZUH_CHECK(red_exact(&p, "//", "//"));
+    ZUH_CHECK(red_exact(&p, "/", "/"));
+
     ZUH_CASE("the replacement is never a truncated prefix (§42.1)");
     s = red_url(&b, &p, "https://h/?access_token=abcdefghijklmnop");
     ZUH_CHECK(strstr(s, "abc") == NULL);

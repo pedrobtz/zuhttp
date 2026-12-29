@@ -380,6 +380,104 @@ test_that("a secret in a header whose value is a URL reaches no egress (#370, §
   }
 })
 
+test_that("every URL in a header value is redacted (#381)", {
+  shown <- function(v) unname(zu_redact_headers_for_display(c(Link = v)))
+  s <- CANARY
+  cases <- list(
+    c(
+      "<https://h/k?page=2>; rel=\"next\", <https://h/k?sig=%s&p=9>; rel=\"last\"",
+      "<https://h/k?page=2>; rel=\"next\", <https://h/k?sig=<redacted>&p=9>; rel=\"last\""
+    ),
+    c(
+      "</k?page=2>; rel=next, </k?sig=%s&p=9>; rel=last",
+      "</k?page=2>; rel=next, </k?sig=<redacted>&p=9>; rel=last"
+    ),
+    c(
+      "https://h/a?p=1, https://h/b?token=%s",
+      "https://h/a?p=1, https://h/b?token=<redacted>"
+    ),
+    c(
+      "https://h/a?p=1,https://h/b?token=%s",
+      "https://h/a?p=1,https://h/b?token=<redacted>"
+    ),
+    c(
+      "https://h/a?p=1 https://h/b#token=%s",
+      "https://h/a?p=1 https://h/b#token=<redacted>"
+    ),
+    # Userinfo, which is found only at the start of a URL.
+    c("<https://u:%s@h/k>; rel=next", "<https://h/k>; rel=next"),
+    c("<//u:%s@h/k>; rel=next", "<//h/k>; rel=next"),
+    c("0; url=https://u:%s@h/", "0; url=https://h/"),
+    c("0; url='https://u:%s@h/'", "0; url='https://h/'"),
+    c(
+      "caf\u00e9 https://h/a?p=1 https://h/b?token=%s",
+      "caf\u00e9 https://h/a?p=1 https://h/b?token=<redacted>"
+    )
+  )
+  for (x in cases) {
+    out <- shown(sprintf(x[[1]], s))
+    expect_identical(out, x[[2]])
+    expect_identical(shown(out), out) # a cassette is redacted once more
+  }
+  # A URL that is itself the secret goes with it.
+  for (v in c("https://h/?token=https://%s", "https://h/?token=a,https://%s")) {
+    expect_identical(shown(sprintf(v, s)), "https://h/?token=<redacted>")
+  }
+  # A latin1 value is cut in the right places.
+  v <- "caf\xe9 https://h/a?p=1, https://h/b?token=S"
+  Encoding(v) <- "latin1"
+  expect_identical(
+    shown(v),
+    "caf\u00e9 https://h/a?p=1, https://h/b?token=<redacted>"
+  )
+})
+
+test_that("a form too large to redact is hidden without copying it (#382)", {
+  # The redactor takes 1 MiB; a longer form becomes the marker.
+  form <- function(n) c(charToRaw("password=S&a="), rep(as.raw(0x61), n - 13L))
+  hidden <- charToRaw("<redacted>")
+  limit <- 1048576L
+  for (n in c(limit - 1L, limit)) {
+    out <- rawToChar(redact_form_bytes(form(n)))
+    expect_identical(substr(out, 1, 22), "password=<redacted>&a=")
+    expect_identical(nchar(out), n + 9L)
+  }
+  expect_identical(redact_form_bytes(form(limit + 1L)), hidden)
+
+  skip_if_not(capabilities("profmem"))
+  big <- form(50L * limit)
+  log <- withr::local_tempfile()
+  utils::Rprofmem(log, threshold = limit)
+  out <- redact_form_bytes(big)
+  utils::Rprofmem(NULL)
+  expect_identical(out, hidden)
+  expect_identical(readLines(log), character())
+})
+
+test_that("trailers are redacted in hook payloads and conditions (#383)", {
+  seen <- NULL
+  api <- zu_client(
+    transport = zu_mock_transport(function(r) {
+      zu_response(
+        500L,
+        trailers = c("x-amz-security-token" = CANARY, "x-n" = "1")
+      )
+    }),
+    hooks = zu_hooks(after_response = function(p) seen <<- p)
+  )
+  e <- tryCatch(zu_get("https://h/", client = api), zu_error = identity)
+  expect_identical(
+    e$response$trailers,
+    c("x-amz-security-token" = "<redacted>", "x-n" = "1")
+  )
+  expect_no_canary(e, "a condition")
+  expect_identical(seen$response$trailers[["x-n"]], "1")
+  expect_no_canary(seen, "a hook payload")
+  # The caller's own response keeps them (§42.3).
+  r <- zu_get("https://h/", client = api, check = FALSE)
+  expect_identical(zu_resp_trailers(r)[["x-amz-security-token"]], CANARY)
+})
+
 test_that("header values that are not secret URLs are displayed unchanged (#370)", {
   latin <- "caf\xe9"
   Encoding(latin) <- "latin1"

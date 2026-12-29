@@ -36,7 +36,8 @@ by the rules in \code{\link[=zu_client]{zu_client()}} and §31.9.
 or sending it to a parallel worker does not carry the credentials that were
 sent. The headers and URL parameters listed in \code{\link[=zu_redact_headers]{zu_redact_headers()}} and
 \code{\link[=zu_redact_params]{zu_redact_params()}} read \verb{<redacted>} there, as do the same parameters in
-a form body, and a proxy URL has no user name or password. To send a
+a form body, and a proxy URL has no user name or password. A form body over
+1 MiB is replaced whole. To send a
 request again, keep the one you built: performing \code{resp$request} would not
 send the credentials.
 
