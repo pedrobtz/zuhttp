@@ -13,9 +13,9 @@ zu_redact_url(url)
 A character vector of the same length.
 }
 \description{
-Removes userinfo entirely and replaces the value of any secret query
-parameter with \verb{<redacted>} — never with a truncated prefix, which would be
-enough to confirm a guess (§42.1).
+Removes userinfo entirely and replaces the value of any secret parameter,
+in the query or the fragment, with \verb{<redacted>} — never with a truncated
+prefix, which would be enough to confirm a guess (§42.1).
 }
 \details{
 Works on text rather than on a parsed URL, because a URL that failed to
