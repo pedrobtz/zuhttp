@@ -164,6 +164,7 @@ accepted when that work package's PR merges.
 | D-110 | **Credentials in a request URL are refused** with `zu_url_error`, before anything is sent, and so is a redirect to such a URL; the message never repeats them. They were dropped silently, so the request went out unauthenticated with no sign why (#331). RFC 9110 §4.2.4 forbids a client to send userinfo in an http(s) target, and URLs are where credentials leak. A proxy URL keeps its userinfo, which is how proxy credentials are given (§20.4). Accepting them as Basic credentials could be added later without breaking anyone; the reverse could not | Accepted 2026-11-11 (maintainer, #331) | 8.2, 20.4, 42 | review |
 | D-111 | **A version is tagged when it is submitted, and the tag follows the last submission.** Committing `CRAN-SUBMISSION` runs `cran-release.yaml` (r-actions' `cran-release.yml`), which tags the commit the file names with the bare version (`0.1.0`), publishes the GitHub release from that version's `NEWS.md` section and opens the `.9000` bump pull request; a resubmission of the same version moves the tag. Supersedes D-82's "tagged only after CRAN accepts it": D-82 predates the shared workflow (r-actions, 2026-11-04), and a manual post-acceptance tag is the step zukomp skipped for three weeks. CRAN refuses a version it already publishes, so the last submission of a version is the only one it can have accepted. The bump pull request still merges only after acceptance | Accepted (maintainer, 2026-11-12) | 47 | M0 |
 | D-112 | **Cloud object stores' credentials are defaults of §42.1.** Matching is exact, so `X-Amz-Signature` was not `signature`: presigned URLs and AWS session tokens printed in clear, and by D-79 the token headers followed a redirect to another origin. The names are listed rather than matched by prefix, because their neighbours (`X-Amz-Date`, the key's MD5) are what a signing error is debugged with | Accepted 2026-12-29 (#368) | 19.2, 42.1 | — |
+| D-113 | **A URL in a header's value is redacted, and so is a URL's fragment.** `Location`, `Referer`, `Link` and `x-ms-copy-source` printed presigned URLs whole. Every displayed value goes through the URL redactor, not a list of names, since any header may hold a URL and the redactor leaves other text alone. OAuth's implicit flow returns its token in `Location`'s fragment, which was copied untouched. The accessors still return the real value | Accepted 2026-12-29 (#370) | 42.1, 42.2 | — |
 
 ---
 
@@ -1733,9 +1734,11 @@ and a presigned URL's `x-amz-signature`, `x-amz-credential`,
 `token`; extend with `zuhttp.redact_params`). Values render as `<redacted>`,
 never a prefix, and the name keeps its original spelling. The redactor does not use the URI parser —
 the malformed URL is the one an error is about — and anchors the scheme
-match. Known gaps: a URL nested inside a query value
-is not descended into, nor is one that is a header's value (`Location`,
-`x-ms-copy-source`; #370).
+match. The fragment is redacted as the query is, and
+so is a URL in the value of any displayed header, whatever its name (D-113);
+a header value of undeclared bytes that may hold one is hidden whole. Known
+gaps: a URL nested inside a query value is not descended into, and userinfo is
+found only when the value starts with the URL, so not in `Link`'s `<...>`.
 
 #### 42.2 Where it applies
 

@@ -119,9 +119,10 @@ replay_response <- function(rec) {
 #'
 #' @section What is written:
 #' Credentials are removed *before* anything reaches the disk: userinfo and
-#' secret query parameters in URLs, secret headers in both directions, and
-#' form-encoded bodies, all through the §42 policy that the rest of the
-#' package uses. A cassette is the one egress that outlives the session, so
+#' secret parameters in URLs, secret headers in both directions, URLs held in
+#' other headers, and form-encoded bodies, all through the §42 policy that the
+#' rest of the package uses. A replayed `Location` therefore reads
+#' `<redacted>` where the server sent a secret. A cassette is the one egress that outlives the session, so
 #' this is the egress where redaction matters most.
 #'
 #' Requests are matched on method, URL and body — not on headers, which vary

@@ -328,6 +328,90 @@ test_that("cloud signing credentials reach no egress (#368, §42.4)", {
   }
 })
 
+test_that("a secret in a header whose value is a URL reaches no egress (#370, §42.4)", {
+  # The header's name is not secret; the URL it holds is. Request and response
+  # headers alike, whatever the header is called.
+  values <- c(
+    "https://s.example/k?sig=%s&se=2027",
+    "/k?token=%s",
+    "https://user:%s@s.example/k",
+    "https://app.example/cb#access_token=%s&state=9",
+    "<https://s.example/k?p=2&sig=%s>; rel=\"next\"",
+    "0; url=https://s.example/k?token=%s"
+  )
+  for (v in sprintf(values, CANARY)) {
+    dir <- withr::local_tempdir()
+    seen <- list()
+    cli <- zu_client(
+      transport = zu_cassette_transport(
+        dir,
+        "url",
+        transport = zu_mock_transport(function(r) {
+          zu_response(500L, headers = c(Location = v, "X-Any" = v))
+        })
+      ),
+      hooks = zu_hooks(
+        before_request = function(p) seen$before <<- p,
+        after_response = function(p) seen$after <<- p
+      )
+    )
+    req <- zu_headers(
+      zu_request("GET", "https://h/k"),
+      Referer = v,
+      "x-ms-copy-source" = v
+    )
+    expect_no_canary(utils::capture.output(print(req)), "a printed request")
+    e <- tryCatch(zu_perform(req, client = cli), zu_error = function(e) e)
+    expect_s3_class(e, "zu_error")
+    expect_no_canary(e, "a condition")
+    expect_length(seen, 2L)
+    expect_no_canary(seen, "the hook payloads")
+
+    f <- file.path(dir, "url.rds")
+    bytes <- readBin(f, "raw", file.size(f))
+    expect_false(raw_contains(bytes, CANARY))
+    expect_true(raw_contains(bytes, "x-ms-copy-source"))
+
+    # §42.3: the live request and response keep the real value.
+    expect_identical(req$headers[["Referer"]], v)
+    resp <- zu_response(302L, headers = c(Location = v))
+    expect_no_canary(utils::capture.output(print(resp)), "a printed response")
+    expect_identical(zu_resp_header(resp, "location"), v)
+  }
+})
+
+test_that("header values that are not secret URLs are displayed unchanged (#370)", {
+  latin <- "caf\xe9"
+  Encoding(latin) <- "latin1"
+  h <- c(
+    Location = "https://h/a?page=2#section-2",
+    "Content-Type" = "text/html; charset=utf-8",
+    ETag = "\"a?b=c\"",
+    "X-Latin" = latin,
+    "X-Missing" = NA
+  )
+  expect_identical(zu_redact_headers_for_display(h), h)
+  expect_identical(zu_redact_headers_for_display(as.list(h)), as.list(h))
+  # Assigning NULL to a list element would drop it, and the name after it.
+  l <- list(A = NULL, Location = "/k?sig=S", B = 1L)
+  expect_identical(
+    zu_redact_headers_for_display(l),
+    list(A = NULL, Location = "/k?sig=<redacted>", B = 1L)
+  )
+})
+
+test_that("a header value of undeclared bytes is hidden whole, not raised over (#370)", {
+  # The URL redactor cannot translate it, and an error here would replace the
+  # condition being built (review #180).
+  v <- "https://h/\xff?sig=S"
+  Encoding(v) <- "bytes"
+  plain <- "caf\xff"
+  Encoding(plain) <- "bytes"
+  shown <- zu_redact_headers_for_display(c(Location = v, "X-Plain" = plain))
+  expect_identical(shown[["Location"]], "<redacted>")
+  expect_identical(shown[["X-Plain"]], plain)
+})
+
 test_that("the canary does not reach a hook payload (§35.3, §42.4)", {
   # §35.3: "All hook payloads pass through the redaction filter in §42 before
   # the handler sees them." A trace handler that logs request headers must not

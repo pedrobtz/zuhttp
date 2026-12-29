@@ -136,6 +136,19 @@ void suite_redact(void) {
     ZUH_CHECK(streq(s, "https://h/v1?page=2&api_key=<redacted>&sort=asc"));
     zuh_buf_free(&b);
 
+    ZUH_CASE("a secret in the fragment is replaced, as OAuth's implicit flow returns one (#370)");
+    ZUH_CHECK(red_exact(&p, "https://h/cb#access_token=S&state=9",
+                        "https://h/cb#access_token=<redacted>&state=9"));
+    ZUH_CHECK(red_exact(&p, "https://h/cb?a=1#token=S", "https://h/cb?a=1#token=<redacted>"));
+    ZUH_CHECK(red_exact(&p, "https://h/cb?sig=S#token=S",
+                        "https://h/cb?sig=<redacted>#token=<redacted>"));
+    /* A client-side route: the name starts after the fragment's own '?'. */
+    ZUH_CHECK(red_exact(&p, "https://h/#/in?token=S&p=2", "https://h/#/in?token=<redacted>&p=2"));
+    /* ...and a '?' inside a value does not end it. */
+    ZUH_CHECK(red_exact(&p, "https://h/#token=S?T", "https://h/#token=<redacted>"));
+    ZUH_CHECK(red_exact(&p, "https://h/#section-2", "https://h/#section-2"));
+    ZUH_CHECK(red_exact(&p, "https://h/#", "https://h/#"));
+
     ZUH_CASE("the replacement is never a truncated prefix (§42.1)");
     s = red_url(&b, &p, "https://h/?access_token=abcdefghijklmnop");
     ZUH_CHECK(strstr(s, "abc") == NULL);
@@ -280,7 +293,7 @@ void suite_redact(void) {
     ZUH_CHECK(red_exact(&p, "https://h/?x=1&y=2&token=S&z=3", "https://h/?x=1&y=2&token=<redacted>&z=3"));
     ZUH_CHECK(red_exact(&p, "https://h/?a=1;token=S;b", "https://h/?a=1;token=<redacted>;b"));
     ZUH_CHECK(red_exact(&p, "https://h/?token=S#", "https://h/?token=<redacted>#"));
-    ZUH_CHECK(red_exact(&p, "https://h/?token=S#f?token=T", "https://h/?token=<redacted>#f?token=T"));
+    ZUH_CHECK(red_exact(&p, "https://h/?token=S#f?token=T", "https://h/?token=<redacted>#f?token=<redacted>"));
     ZUH_CHECK(red_exact(&p, "https://u@h/?x=1#frag", "https://h/?x=1#frag"));
     ZUH_CHECK(red_exact(&p, "https://h/?", "https://h/?"));
     ZUH_CHECK(red_exact(&p, "/p?token=S", "/p?token=<redacted>"));

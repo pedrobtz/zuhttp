@@ -8,6 +8,12 @@
   an earlier version may hold these values: delete them, record them again,
   and replace any credential that was shared.
 
+* Security: a secret in a URL that is a header's value, such as a `Location`
+  leading to a presigned URL, is now redacted wherever headers are printed or
+  recorded, and so is a secret in a URL's fragment, where OAuth's implicit
+  flow returns a token (#370). `zu_resp_header()` still returns the real
+  value, except from a replayed cassette.
+
 # zuhttp 0.1.1
 
 * zuhttp installs again on macOS when built against an SDK older than

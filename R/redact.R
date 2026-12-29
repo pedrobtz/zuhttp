@@ -75,9 +75,9 @@ zu_redact_params <- function(...) {
 
 #' Redact credentials from a URL
 #'
-#' Removes userinfo entirely and replaces the value of any secret query
-#' parameter with `<redacted>` — never with a truncated prefix, which would be
-#' enough to confirm a guess (§42.1).
+#' Removes userinfo entirely and replaces the value of any secret parameter,
+#' in the query or the fragment, with `<redacted>` — never with a truncated
+#' prefix, which would be enough to confirm a guess (§42.1).
 #'
 #' Works on text rather than on a parsed URL, because a URL that failed to
 #' parse is exactly the one an error message is about.
@@ -250,5 +250,27 @@ zu_redact_headers_for_display <- function(headers) {
   secret <- zu_is_secret_header(nms)
   secret[is.na(secret)] <- FALSE
   headers[secret] <- "<redacted>"
+  # A header that is not secret by name may hold a URL that is (#370):
+  # Location, Referer, Link, Azure's x-ms-copy-source. The URL redactor works
+  # on text and leaves the rest of a value alone, so every value that could be
+  # one goes through it rather than those of a list of names.
+  for (i in which(!secret)) {
+    if (is.character(headers[[i]])) {
+      headers[[i]] <- redact_header_value(headers[[i]])
+    }
+  }
   headers
+}
+
+redact_header_value <- function(v) {
+  hit <- which(!is.na(v) & grepl("[?#]|://", v, useBytes = TRUE))
+  if (!length(hit)) {
+    return(v)
+  }
+  # Undeclared bytes cannot be translated for the redactor, and an error here
+  # would replace the condition being built: hidden whole.
+  raw_bytes <- Encoding(v[hit]) == "bytes"
+  v[hit[raw_bytes]] <- "<redacted>"
+  v[hit[!raw_bytes]] <- zu_redact_url(v[hit[!raw_bytes]])
+  v
 }

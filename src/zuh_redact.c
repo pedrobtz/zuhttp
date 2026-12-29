@@ -124,18 +124,24 @@ int zuh_redact_is_secret_param(const zuh_redact_policy *p,
 
 /* Rewrite "a=1&token=SECRET&b=2" with secret values replaced. Separators are
  * preserved exactly, including the '&' vs ';' distinction and empty pairs, so
- * the redacted text still reads like the original. */
+ * the redacted text still reads like the original.
+ *
+ * A '?' before the '=' starts the name again: a client-side route keeps its
+ * own query in the fragment ("#/in?token=S"), where the name is "token". */
 static int redact_query(const zuh_redact_policy *p, const char *q, size_t len,
                         zuh_buffer *out) {
     size_t i = 0;
     while (i < len) {
-        size_t start = i, eq = (size_t)-1, end;
+        size_t start = i, name = i, eq = (size_t)-1, end;
         while (i < len && q[i] != '&' && q[i] != ';') {
-            if (q[i] == '=' && eq == (size_t)-1) eq = i;
+            if (eq == (size_t)-1) {
+                if (q[i] == '=') eq = i;
+                else if (q[i] == '?') name = i + 1;
+            }
             i++;
         }
         end = i;
-        if (eq != (size_t)-1 && zuh_redact_is_secret_param(p, q + start, eq - start)) {
+        if (eq != (size_t)-1 && zuh_redact_is_secret_param(p, q + name, eq - name)) {
             if (!zuh_buf_append(out, q + start, eq - start + 1)) return 0;  /* "name=" */
             if (!zuh_buf_append_str(out, ZUH_REDACTED)) return 0;
         } else if (end > start) {
@@ -199,23 +205,22 @@ int zuh_redact_url(const zuh_redact_policy *p, const char *url, size_t len,
         i = 0;
     }
 
-    /* Path, then query with secret parameters replaced, then fragment. */
+    /* Path, then query and fragment, each with secret parameters replaced. A
+     * fragment is never sent, but a server returns one in Location: OAuth's
+     * implicit flow puts the access token there (#370). */
     {
         const char *rest = url + i;
         size_t rlen = len - i;
-        const char *qm = (const char *)memchr(rest, '?', rlen);
-        if (!qm) return zuh_buf_append(out, rest, rlen);
-        if (!zuh_buf_append(out, rest, (size_t)(qm - rest) + 1)) return 0;
-        {
-            const char *qs = qm + 1;
-            size_t qlen = rlen - (size_t)(qm - rest) - 1;
-            const char *hash = (const char *)memchr(qs, '#', qlen);
-            size_t only_q = hash ? (size_t)(hash - qs) : qlen;
-            if (!redact_query(p, qs, only_q, out)) return 0;
-            if (hash) return zuh_buf_append(out, hash, qlen - only_q);
-        }
+        const char *hash = (const char *)memchr(rest, '#', rlen);
+        size_t before = hash ? (size_t)(hash - rest) : rlen;
+        const char *qm = (const char *)memchr(rest, '?', before);
+        size_t path = qm ? (size_t)(qm - rest) + 1 : before;
+        if (!zuh_buf_append(out, rest, path)) return 0;
+        if (qm && !redact_query(p, qm + 1, before - path, out)) return 0;
+        if (!hash) return 1;
+        return zuh_buf_append_byte(out, (unsigned char)'#') &&
+               redact_query(p, hash + 1, rlen - before - 1, out);
     }
-    return 1;
 }
 
 int zuh_redact_form_body(const zuh_redact_policy *p, const char *body, size_t len,
