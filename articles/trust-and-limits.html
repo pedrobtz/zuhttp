@@ -181,7 +181,8 @@ than silently giving you 1.2. <code><a href="../reference/zuhttp_tls.html">?zuht
 <td>HTTPS through a proxy needs macOS 14</td>
 <td>macOS 11–13</td>
 <td>Network.framework runs the proxy’s <code>CONNECT</code> itself, and
-its API for that starts with macOS 14. Earlier, a proxied HTTPS request
+its API for that starts with macOS 14. The macOS that runs R decides,
+not the one zuhttp was built on. Earlier, a proxied HTTPS request
 <strong>raises</strong> <code>zu_proxy_error</code> rather than going
 direct. Plain HTTP through a proxy works everywhere.
 <code><a href="../reference/zuhttp_tls.html">?zuhttp_tls</a></code>

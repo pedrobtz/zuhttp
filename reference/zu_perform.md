@@ -47,6 +47,27 @@ instead; see
 and `check = FALSE`. With `stream = TRUE` the body is not read and the
 condition is raised after aborting it.
 
+## The request a response keeps
+
+`resp$request` is a redacted copy of the request, so that saving a
+response or sending it to a parallel worker does not carry the
+credentials that were sent. The headers and URL parameters listed in
+[`zu_redact_headers()`](https://pedrobtz.github.io/zuhttp/reference/zu_redact_headers.md)
+and
+[`zu_redact_params()`](https://pedrobtz.github.io/zuhttp/reference/zu_redact_params.md)
+read `<redacted>` there, as do the same parameters in a form body, and a
+proxy URL has no user name or password. To send a request again, keep
+the one you built: performing `resp$request` would not send the
+credentials.
+
+Some values are kept as they are: a JSON, raw or file body, a header or
+parameter that is not listed, and a function given to
+[`zu_req_callback()`](https://pedrobtz.github.io/zuhttp/reference/zu_req_callback.md)
+or
+[`zu_body_stream()`](https://pedrobtz.github.io/zuhttp/reference/zu_body.md)
+together with the variables it can see. The response's own headers and
+body are what the server sent, `Set-Cookie` included.
+
 ## Examples
 
 ``` r

@@ -136,8 +136,9 @@ deliberately.</p>
 <p>On macOS the TLS engine is Network.framework, which opens the connection
 and runs the proxy's <code>CONNECT</code> itself. Its API for that starts with
 <strong>macOS 14</strong>: on macOS 11 to 13, HTTPS through a proxy raises
-<code>zu_proxy_error</code> saying so, rather than going direct. Plain <code>http://</code>
-through a proxy, and direct HTTPS, work on every macOS R supports.</p>
+<code>zu_proxy_error</code> saying so, rather than going direct. The macOS that runs
+R decides, not the one <code>zuhttp</code> was built on. Plain <code>http://</code> through a
+proxy, and direct HTTPS, work on every macOS R supports.</p>
 <p>Three smaller differences. A proxy that refuses the tunnel is reported as
 refused but without its HTTP status, which Network.framework does not pass
 on; a 407 is still <code>zu_proxy_auth_error</code>. Credentials go to the proxy when

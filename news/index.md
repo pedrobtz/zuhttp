@@ -20,6 +20,32 @@
   [`zu_resp_header()`](https://pedrobtz.github.io/zuhttp/reference/zu_resp.md)
   still returns the real value, except from a replayed cassette.
 
+- Security: the request that a response keeps, `resp$request`, is now a
+  redacted copy
+  ([\#359](https://github.com/pedrobtz/zuhttp/issues/359)). Before,
+  saving a response with
+  [`saveRDS()`](https://rdrr.io/r/base/readRDS.html), or sending it to a
+  parallel worker, also wrote out the `Authorization` header, cookies,
+  URL secrets, proxy password and form fields that were sent. Code that
+  read a secret from `resp$request` now gets `<redacted>`, and
+  performing `resp$request` again does not send the credentials: keep
+  the request you built. Responses saved with an earlier version may
+  hold these values: delete them, and replace any credential that was
+  shared.
+
+- On macOS, zuhttp no longer needs a function of clang’s runtime library
+  ([\#364](https://github.com/pedrobtz/zuhttp/issues/364)). Posit
+  Package Manager’s arm64 binary of 0.1.1 lacked it and did not load:
+  “symbol not found in flat namespace ’\_\_\_isPlatformVersionAtLeast’“.
+
+- HTTPS through a proxy works on macOS 14 or later whatever SDK zuhttp
+  was built with
+  ([\#365](https://github.com/pedrobtz/zuhttp/issues/365)). Built with
+  an SDK older than macOS 14, as CRAN’s Intel and r-oldrel macOS
+  binaries are, 0.1.1 refused it on every macOS and said that yours was
+  too old. On macOS 11 to 13 it is still refused, with a
+  `zu_proxy_error`.
+
 ## zuhttp 0.1.1
 
 CRAN release: 2026-12-05

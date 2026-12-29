@@ -105,7 +105,8 @@ deliberately.
 On macOS the TLS engine is Network.framework, which opens the connection
 and runs the proxy's `CONNECT` itself. Its API for that starts with
 **macOS 14**: on macOS 11 to 13, HTTPS through a proxy raises
-`zu_proxy_error` saying so, rather than going direct. Plain `http://`
+`zu_proxy_error` saying so, rather than going direct. The macOS that
+runs R decides, not the one `zuhttp` was built on. Plain `http://`
 through a proxy, and direct HTTPS, work on every macOS R supports.
 
 Three smaller differences. A proxy that refuses the tunnel is reported
