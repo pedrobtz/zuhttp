@@ -53,24 +53,10 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-/* For the test of the macOS < 14 path (W13): build with this defined and a
- * proxied HTTPS hop takes the "needs macOS 14" branch on any macOS. */
-/* The HTTP CONNECT API (nw_proxy_config_*, nw_privacy_context_add_proxy)
- * first appears in the macOS 14 SDK. CRAN's Intel and oldrel builders compile
- * against the macOS 11 SDK, where those names are undeclared (#356), so the
- * calls are compiled only when the SDK declares them. Without them the
- * runtime refusal below is the only path, whatever macOS the binary runs on. */
-#include <Availability.h>
-#ifndef ZUH_NW_SDK_HAS_PROXY_API
-#  if defined(__MAC_OS_X_VERSION_MAX_ALLOWED) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
-#    define ZUH_NW_SDK_HAS_PROXY_API 1
-#  else
-#    define ZUH_NW_SDK_HAS_PROXY_API 0
-#  endif
-#endif
-
+/* For the test of the macOS < 14 path (W13): build with this defined to 1 and
+ * a proxied HTTPS hop takes the "needs macOS 14" branch on any macOS. */
 #ifndef ZUH_NW_ASSUME_NO_PROXY_API
-#  define ZUH_NW_ASSUME_NO_PROXY_API (!ZUH_NW_SDK_HAS_PROXY_API)
+#  define ZUH_NW_ASSUME_NO_PROXY_API 0
 #endif
 
 #define NW_RX_CHUNK 65536u
@@ -716,6 +702,62 @@ static void read_alpn(sec_protocol_metadata_t sm, char *out, size_t n) {
     }
 }
 
+/* HTTP CONNECT (§20.3, D-71, D-115). Network.framework's functions for it are
+ * public from macOS 14, and an older SDK does not declare them: CRAN's Intel
+ * and oldrel builders compile against the macOS 11 one (#356). They are looked
+ * up at run time, like the ALPN getter above, through the types the macOS 14
+ * SDK declares, so the macOS the package runs on decides, not the SDK that
+ * built it (#365). ctest/tls_eof/nwproxy.c holds these types to the SDK's.
+ *
+ * No __builtin_available here: for a deployment target below 14 it calls a
+ * function in clang's runtime library, and the binary Posit Package Manager
+ * built without that library did not load (#364). */
+struct nw_proxy_config;
+typedef struct {
+    struct nw_proxy_config *(*create)(nw_endpoint_t, nw_protocol_options_t);
+    void (*set_login)(struct nw_proxy_config *, const char *, const char *);
+    void (*add)(nw_privacy_context_t, struct nw_proxy_config *);
+} nw_proxy_api;
+
+/* All three or none: macOS 12 and 13 export set_username_and_password,
+ * undocumented, without the other two. Not cached: a lookup takes
+ * microseconds, and a dial opens a connection. */
+static int find_proxy_api(nw_proxy_api *api) {
+    if (ZUH_NW_ASSUME_NO_PROXY_API) return 0;
+    *(void **)&api->create    = dlsym(RTLD_DEFAULT, "nw_proxy_config_create_http_connect");
+    *(void **)&api->set_login = dlsym(RTLD_DEFAULT, "nw_proxy_config_set_username_and_password");
+    *(void **)&api->add       = dlsym(RTLD_DEFAULT, "nw_privacy_context_add_proxy");
+    return api->create && api->set_login && api->add;
+}
+
+/* Send what `params` opens through `proxy`. 0 if Network.framework did not
+ * make one of the objects; the caller must then not connect, since the
+ * connection would go direct (D-56). */
+static int use_proxy(nw_parameters_t params, const zuh_proxy *proxy,
+                     const nw_proxy_api *api) {
+    char port[8];
+    nw_endpoint_t pe;
+    struct nw_proxy_config *pc;
+    nw_privacy_context_t ctx;
+    int ok;
+    snprintf(port, sizeof port, "%u", (unsigned)proxy->port);
+    pe  = nw_endpoint_create_host(proxy->host, port);
+    pc  = pe ? api->create(pe, NULL) : NULL;
+    ctx = pc ? nw_privacy_context_create("org.zuhttp.proxy") : NULL;
+    ok  = ctx != NULL;
+    if (ok) {
+        /* §20.4: Basic credentials go to the proxy and nowhere else. */
+        if (proxy->username)
+            api->set_login(pc, proxy->username, proxy->password ? proxy->password : "");
+        api->add(ctx, pc);
+        nw_parameters_set_privacy_context(params, ctx);
+        nw_release(ctx);
+    }
+    if (pc) nw_release(pc);
+    if (pe) nw_release(pe);
+    return ok;
+}
+
 /* §35.2: protocol and cipher from the negotiated session. */
 static void record_info(nw_impl *m) {
     nw_protocol_definition_t def = nw_protocol_copy_tls_definition();
@@ -904,6 +946,7 @@ zuh_code zuh_tls_dial(zuh_stream **out, const char *host, uint16_t port,
     zuh_stream *s = NULL;
     nw_parameters_t params = NULL;
     nw_endpoint_t endpoint = NULL;
+    nw_proxy_api proxy_api;
     char portstr[8];
     int fds[2];
     zuh_code rc;
@@ -923,22 +966,16 @@ zuh_code zuh_tls_dial(zuh_stream **out, const char *host, uint16_t port,
     rc = zuh_tls_config_check(cfg, zuh_tls_backend_caps(), zuh_tls_backend_name(), err);
     if (rc != ZUH_OK) return rc;
 
-    if (via_proxy) {
-        int have_api = 0;
-        if (!ZUH_NW_ASSUME_NO_PROXY_API) {
-            if (__builtin_available(macOS 14.0, *)) have_api = 1;
-        }
-        if (!have_api) {
-            /* D-71: HTTP CONNECT is Network.framework's to do, and its API
-             * for it is macOS 14+. Refused rather than sent direct, which is
-             * what an unset proxy would do (D-56's rule, applied here). */
-            zuh_error_set(err, ZUH_ERR_PROXY, ZUH_PHASE_CONNECT,
-                          "HTTPS through a proxy needs macOS 14 or later: on macOS "
-                          "zuhttp's TLS engine is Network.framework, whose HTTP CONNECT "
-                          "support starts there. Plain http:// through the proxy, and "
-                          "direct HTTPS, work on this system.");
-            return ZUH_ERR_PROXY;
-        }
+    if (via_proxy && !find_proxy_api(&proxy_api)) {
+        /* D-71: HTTP CONNECT is Network.framework's to do, and its API for it
+         * is macOS 14+. Refused rather than sent direct, which is what an
+         * unset proxy would do (D-56's rule, applied here). */
+        zuh_error_set(err, ZUH_ERR_PROXY, ZUH_PHASE_CONNECT,
+                      "HTTPS through a proxy needs macOS 14 or later: on macOS "
+                      "zuhttp's TLS engine is Network.framework, whose HTTP CONNECT "
+                      "support starts there. Plain http:// through the proxy, and "
+                      "direct HTTPS, work on this system.");
+        return ZUH_ERR_PROXY;
     }
 
     if (pipe(fds) != 0) {
@@ -1042,25 +1079,14 @@ zuh_code zuh_tls_dial(zuh_stream **out, const char *host, uint16_t port,
     }
 
     if (via_proxy) {
-#if ZUH_NW_SDK_HAS_PROXY_API
-        if (__builtin_available(macOS 14.0, *)) {
-            char pport[8];
-            nw_endpoint_t pe;
-            nw_proxy_config_t pc;
-            nw_privacy_context_t ctx;
-            snprintf(pport, sizeof pport, "%u", (unsigned)proxy->port);
-            pe  = nw_endpoint_create_host(proxy->host, pport);
-            pc  = nw_proxy_config_create_http_connect(pe, NULL);
-            /* §20.4: Basic credentials go to the proxy and nowhere else. */
-            if (proxy->username)
-                nw_proxy_config_set_username_and_password(pc, proxy->username,
-                    proxy->password ? proxy->password : "");
-            ctx = nw_privacy_context_create("org.zuhttp.proxy");
-            nw_privacy_context_add_proxy(ctx, pc);
-            nw_parameters_set_privacy_context(params, ctx);
-            nw_release(ctx); nw_release(pc); nw_release(pe);
+        if (!use_proxy(params, proxy, &proxy_api)) {
+            nw_release(params);
+            nw_stream_destroy(s);
+            zuh_error_set(err, ZUH_ERR_PROXY, ZUH_PHASE_CONNECT,
+                          "Network.framework could not set up the proxy, so the "
+                          "request was not sent");
+            return ZUH_ERR_PROXY;
         }
-#endif
     } else {
         /* zuhttp has already decided this hop goes direct (§20.1). This is a
          * preference, not a guarantee, against a system proxy (F-20). */

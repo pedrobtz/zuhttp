@@ -16,13 +16,9 @@
 #include <stdio.h>
 
 /* The Network.framework engine refuses proxied HTTPS when told to assume a
- * macOS before 14, and when built as a pre-14 SDK builds it, without the
- * HTTP CONNECT API (#356). zuh_tls_nw.c derives the same from these flags. */
-#if (defined(ZUH_NW_ASSUME_NO_PROXY_API) && ZUH_NW_ASSUME_NO_PROXY_API) || \
-    (defined(ZUH_NW_SDK_HAS_PROXY_API) && !ZUH_NW_SDK_HAS_PROXY_API)
-#  define ZUH_TEST_NW_NO_PROXY 1
-#else
-#  define ZUH_TEST_NW_NO_PROXY 0
+ * macOS before 14 (D-71, D-115). */
+#ifndef ZUH_NW_ASSUME_NO_PROXY_API
+#  define ZUH_NW_ASSUME_NO_PROXY_API 0
 #endif
 #ifdef _WIN32
 #  include <windows.h>   /* Sleep */
@@ -428,7 +424,7 @@ int main(void) {
     }
 
 #ifndef _WIN32
-#if !ZUH_TEST_NW_NO_PROXY
+#if !ZUH_NW_ASSUME_NO_PROXY_API
     ZUH_CASE("HTTPS through a real CONNECT proxy, credentials to it alone (§20.3, §20.4)");
     {
         connect_proxy p;
@@ -512,17 +508,33 @@ int main(void) {
         if (fd >= 0) close(fd);
     }
 
-#if ZUH_TEST_NW_NO_PROXY
+#if ZUH_NW_ASSUME_NO_PROXY_API
     ZUH_CASE("below macOS 14, proxied HTTPS is refused, naming the version (D-71)");
     {
         zuh_get_opts px = o;
-        px.proxy = "http://127.0.0.1:9";
+        int fd = socket(AF_INET, SOCK_STREAM, 0);
+        struct sockaddr_in sa;
+        socklen_t len = sizeof sa;
+        struct pollfd pf;
+        char purl[64];
+        memset(&sa, 0, sizeof sa);
+        sa.sin_family = AF_INET;
+        sa.sin_addr.s_addr = htonl(0x7F000001u);
+        ZUH_CHECK(fd >= 0 && bind(fd, (struct sockaddr *)&sa, sizeof sa) == 0
+                  && listen(fd, 4) == 0
+                  && getsockname(fd, (struct sockaddr *)&sa, &len) == 0);
+        snprintf(purl, sizeof purl, "http://127.0.0.1:%u", (unsigned)ntohs(sa.sin_port));
+        px.proxy = purl;
         px.proxy_set = 1;
         rc = zuh_engine_get(&r, "https://example.com/", &px, &e);
         ZUH_CHECK_EQ_INT(rc, ZUH_ERR_PROXY);
         ZUH_CHECK(strstr(e.message, "macOS 14") != NULL);
         printf("  -> %s: %s\n", zuh_code_class(rc), e.message);
         if (rc == ZUH_OK) zuh_result_free(&r);
+        /* Refused before anything reached the proxy. */
+        pf.fd = fd; pf.events = POLLIN; pf.revents = 0;
+        ZUH_CHECK_EQ_INT(poll(&pf, 1, 100), 0);
+        if (fd >= 0) close(fd);
     }
 #endif
 

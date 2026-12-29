@@ -191,6 +191,47 @@ test_that("a non-2xx CONNECT surfaces the proxy's own status (§20.3)", {
   }))
 })
 
+test_that("an HTTPS request's proxy credentials arrive on its CONNECT (#365)", {
+  # On macOS this is also what shows that the installed package finds
+  # Network.framework's proxy functions (D-115): a build that does not refuses
+  # the request before connecting, and `seen` is empty.
+  seen <- with_raw_server_seq(
+    list(
+      crlf(
+        "HTTP/1.1 407 Proxy Authentication Required",
+        "Proxy-Authenticate: Basic realm=\"zuhttp-test\"",
+        "Content-Length: 0",
+        "Connection: close",
+        "",
+        ""
+      ),
+      crlf("HTTP/1.1 502 Bad Gateway", "Content-Length: 0", "", "")
+    ),
+    function(srv) {
+      expect_error(
+        zu_get(
+          "https://target.example/x",
+          proxy = sub("//", "//user:s3cret@", srv$url, fixed = TRUE),
+          timeout = 15
+        ),
+        class = "zu_proxy_error"
+      )
+      vapply(srv$seen(), rawToChar, "")
+    }
+  )
+  # Network.framework asks without credentials first and answers the 407 with
+  # them; the other backends send them at once and stop at the 407.
+  n <- if (identical(zu_tls_backend(), "network-framework")) 2L else 1L
+  expect_length(seen, n)
+  expect_match(seen, "^CONNECT target\\.example:443 HTTP/1\\.1\r\n")
+  # base64("user:s3cret")
+  expect_match(
+    seen[n],
+    "Proxy-Authorization: Basic dXNlcjpzM2NyZXQ=",
+    fixed = TRUE
+  )
+})
+
 # --- #244: proxy selection against libcurl -------------------------------
 #
 # The same (environment, URL) rows through zuhttp and through libcurl, with

@@ -49,23 +49,40 @@ macos() {
   step "S9 slice as macOS < 14 sees it (proxied HTTPS refused)"
   rm -f ctest/zuh_engtest_nw
   make -C ctest engine-nw NW_FLAGS=-DZUH_NW_ASSUME_NO_PROXY_API=1
-  step "S9 slice as a pre-14 SDK builds it, with no macOS 14 symbol (#356)"
-  # CRAN's Intel and oldrel macOS builders compile against the macOS 11 SDK,
-  # which does not declare the HTTP CONNECT API. Built as that SDK would build
-  # it, the object must still run the refusal path and reference none of it.
   rm -f ctest/zuh_engtest_nw
-  make -C ctest engine-nw NW_FLAGS=-DZUH_NW_SDK_HAS_PROXY_API=0
-  nw_obj="$RUNNER_TEMP/zuh_tls_nw_oldsdk.o"
-  # shellcheck disable=SC2046
-  cc -c -DZUH_NW_SDK_HAS_PROXY_API=0 -DNDEBUG -DNGHTTP2_STATICLIB \
-    -I"$(R RHOME)/include" -Isrc -Isrc/vendor/picohttpparser \
+  step "Proxied HTTPS with each HTTP CONNECT function missing (D-115)"
+  make -C ctest tls-proxy-nw
+  step "No function newer than macOS 11, and none of clang's (#356, #364)"
+  # CRAN's Intel and oldrel macOS builders compile against the macOS 11 SDK,
+  # which declares nothing newer, and no runner has an SDK that old. Built for
+  # macOS 11 instead, a call to a newer function is an error here, unless
+  # __builtin_available guards it, and that is a call to the clang runtime
+  # function whose absence broke Posit Package Manager's binary.
+  nw_obj="$RUNNER_TEMP/zuh_tls_nw_macos11.o"
+  cc -c -mmacosx-version-min=11.0 -Werror=unguarded-availability \
+    -Werror=unguarded-availability-new -DNDEBUG -DNGHTTP2_STATICLIB \
+    -Isrc -Isrc/vendor/picohttpparser \
     -Isrc/vendor/uriparser -Isrc/vendor/nghttp2 \
     -o "$nw_obj" src/zuh_tls_nw.c
-  if nm -u "$nw_obj" | grep -E '_nw_proxy_config_|_nw_privacy_context_add_proxy'; then
-    echo "zuh_tls_nw.c calls the macOS 14 proxy API outside ZUH_NW_SDK_HAS_PROXY_API" >&2
+  nm -u "$nw_obj" > "$nw_obj.txt"
+  grep -q '_nw_connection_create' "$nw_obj.txt"   # nm listed something
+  if grep -E 'VersionAtLeast|_nw_proxy_config_|_nw_privacy_context_add_proxy' "$nw_obj.txt"; then
+    echo "zuh_tls_nw.c must look these up at run time (D-115)" >&2
     exit 1
   fi
-  rm -f ctest/zuh_engtest_nw
+  step "Installs and loads when linked without clang's runtime (#364)"
+  # As Posit Package Manager's build behaved: R links with -undefined
+  # dynamic_lookup, so a missing function shows only when the package loads,
+  # which is R CMD INSTALL's last step. Built from a copy, so that no object
+  # for macOS 11 is left for the install below.
+  mkdir -p "$RUNNER_TEMP/macos11/lib"
+  git archive --prefix=zuhttp/ HEAD | tar -x -C "$RUNNER_TEMP/macos11"
+  echo 'SHLIB_LIBADD = -nodefaultlibs -lSystem' > "$RUNNER_TEMP/macos11/Makevars"
+  MACOSX_DEPLOYMENT_TARGET=11.0 R_MAKEVARS_USER="$RUNNER_TEMP/macos11/Makevars" \
+    R CMD INSTALL --library="$RUNNER_TEMP/macos11/lib" "$RUNNER_TEMP/macos11/zuhttp"
+  nm -u "$RUNNER_TEMP/macos11/lib/zuhttp/libs/zuhttp.so" > "$RUNNER_TEMP/macos11/nm.txt"
+  grep -q '_nw_connection_create' "$RUNNER_TEMP/macos11/nm.txt"
+  if grep 'VersionAtLeast' "$RUNNER_TEMP/macos11/nm.txt"; then exit 1; fi
 
   step "Install the package"
   R CMD INSTALL .

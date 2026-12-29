@@ -55,6 +55,8 @@ make -C ctest tls-eof         # OpenSSL vs a loopback TLS server that closes bad
 make -C ctest tls-eof-asan    # the same under ASan: a renegotiating server (#215)
 make -C ctest tls-fork-nw     # tls-eof's fork case on Network.framework (#249);
                               #   tls-fork-nw-asan under ASan + UBSan
+make -C ctest tls-proxy-nw    # proxied HTTPS on Network.framework, with each of its
+                              #   CONNECT functions missing (D-115); no network
 make -C ctest engine-asan      # engine-nw-asan, tls-asan: the live binaries under
                               #   ASan + UBSan (#231); CI runs all four
 

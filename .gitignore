@@ -54,6 +54,7 @@ ctest/zuh_tlseof_asan
 ctest/zuh_tlseof_nw
 ctest/zuh_tlseof_nw_asan
 ctest/zuh_nwrx
+ctest/zuh_nwproxy
 # live binaries under ASan (#231)
 ctest/zuh_tlstest_asan
 ctest/zuh_engtest_asan

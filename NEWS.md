@@ -23,6 +23,16 @@
   built. Responses saved with an earlier version may hold these values: delete
   them, and replace any credential that was shared.
 
+* On macOS, zuhttp no longer needs a function of clang's runtime library
+  (#364). Posit Package Manager's arm64 binary of 0.1.1 lacked it and did not
+  load: "symbol not found in flat namespace '___isPlatformVersionAtLeast'".
+
+* HTTPS through a proxy works on macOS 14 or later whatever SDK zuhttp was
+  built with (#365). Built with an SDK older than macOS 14, as CRAN's Intel
+  and r-oldrel macOS binaries are, 0.1.1 refused it on every macOS and said
+  that yours was too old. On macOS 11 to 13 it is still refused, with a
+  `zu_proxy_error`.
+
 # zuhttp 0.1.1
 
 * zuhttp installs again on macOS when built against an SDK older than
