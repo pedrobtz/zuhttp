@@ -40,6 +40,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: configure scripts parse under dash
     steps:
       - uses: actions/checkout@v6
@@ -58,6 +59,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: R code is air-formatted
     steps:
       - uses: actions/checkout@v6
@@ -70,6 +72,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: project-owned C within budget
     steps:
       - uses: actions/checkout@v6
@@ -81,6 +84,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: no masking message beside httr2
     steps:
       - uses: actions/checkout@v6
@@ -100,6 +104,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: internal C prefix is zuh_
     steps:
       - uses: actions/checkout@v6
@@ -114,6 +119,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: configure names the missing OpenSSL package
     steps:
       - uses: actions/checkout@v6

@@ -133,6 +133,55 @@ jobs:
       env: |
         ZU_GCTORTURE=true
       profile: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'quick' || 'full' }}
+      # A pull request runs the wide quick step under a 10-minute budget, past
+      # which the check fails red; the schedule and a dispatch run step 100
+      # with no budget (r-actions examples/gctorture.yml). Inverted, because
+      # `cond && 0 || 10` is always 10: an expression treats 0 as false.
+      test-timeout-minutes: ${{ (github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') && 10 || 0 }}
+      timeout-minutes: 240
+
+  # A scheduled failure otherwise notifies only whoever last edited the cron
+  # line. This keeps one open issue, labelled gctorture, while the scheduled
+  # run is red: it opens it, comments on it at each further failure, and
+  # closes it on the next green run (r-actions examples/gctorture.yml).
+  gctorture-report:
+    needs: gctorture
+    # always(), so a failed or timed-out run is reported rather than skipping
+    # this job; skipped means a docs-only change and says nothing.
+    if: ${{ always() && github.event_name == 'schedule' && needs.gctorture.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the gctorture issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ needs.gctorture.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          open=$(gh issue list --repo "$REPO" --label gctorture --state open \
+                   --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = success ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --repo "$REPO" --comment "Green again on ${SHA:0:7}: $RUN"
+            fi
+            exit 0
+          fi
+          # A job that reached timeout-minutes is `cancelled`; that is a
+          # failure here too.
+          body="Scheduled gctorture at step 100 ended \`$RESULT\` on ${SHA:0:7}: $RUN"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$REPO" --body "$body"
+          else
+            gh label create gctorture --repo "$REPO" --color B60205 \
+              --description "Scheduled gctorture run is failing" --force
+            gh issue create --repo "$REPO" --label gctorture \
+              --title "Scheduled gctorture fails" --body "$body"
+          fi
 
   # GCC's -fanalyzer, for allocator lifecycle on error paths, which is most of
   # the engine by volume. Vendored sources are excluded: upstream's findings

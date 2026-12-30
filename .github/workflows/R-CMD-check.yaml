@@ -99,6 +99,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Source package hygiene
     steps:
       - uses: actions/checkout@v6

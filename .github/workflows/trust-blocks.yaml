@@ -18,6 +18,7 @@ permissions: read-all
 jobs:
   measure:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     name: eMudhra test hosts (${{ matrix.os }})
     strategy:
       fail-fast: false

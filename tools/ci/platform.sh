@@ -23,20 +23,26 @@ macos() {
 
   step "C core: warnings as errors (c-core)"
   ZU_TEST_TRACE=1 make -C ctest strict
-  step "C core: ASan + UBSan (c-core)"
-  ZU_TEST_TRACE=1 make -C ctest asan
-  step "C core with the DNS assertions (network: net-online)"
-  ZU_TEST_DNS=1 make -C ctest run
+  # The C core under ASan and the OpenSSL engine tests run on Linux on every
+  # pull request (c-core.yaml, network.yaml); OpenSSL is not the macOS
+  # backend. Here they are the second-OS repeat, which ci.md puts in the full
+  # profile, so a quick pull request's macOS job stays under ten minutes.
+  if $full; then
+    step "C core: ASan + UBSan (c-core; full profile)"
+    ZU_TEST_TRACE=1 make -C ctest asan
+    step "C core with the DNS assertions (network: net-online; full profile)"
+    ZU_TEST_DNS=1 make -C ctest run
 
-  step "TLS engine tests on OpenSSL (network: S7)"
-  make -C ctest tls
-  make -C ctest tls-asan
-  step "63.2 slice in C on OpenSSL, and under ASan + UBSan (#231)"
-  make -C ctest engine
-  make -C ctest engine-asan
-  step "OpenSSL end of stream, pool liveness, renegotiation (D-86, #215)"
-  OPENSSL="$openssl_bin" make -C ctest tls-eof
-  OPENSSL="$openssl_bin" make -C ctest tls-eof-asan
+    step "TLS engine tests on OpenSSL (network: S7; full profile)"
+    make -C ctest tls
+    make -C ctest tls-asan
+    step "63.2 slice in C on OpenSSL, and under ASan + UBSan (#231; full profile)"
+    make -C ctest engine
+    make -C ctest engine-asan
+    step "OpenSSL end of stream, pool liveness, renegotiation (D-86, #215; full profile)"
+    OPENSSL="$openssl_bin" make -C ctest tls-eof
+    OPENSSL="$openssl_bin" make -C ctest tls-eof-asan
+  fi
   step "Network.framework fork drop (#249)"
   OPENSSL="$openssl_bin" make -C ctest tls-fork-nw
   OPENSSL="$openssl_bin" make -C ctest tls-fork-nw-asan
