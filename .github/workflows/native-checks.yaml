@@ -132,7 +132,9 @@ jobs:
       # timeout then fires mid-handshake. They test timing, not memory.
       env: |
         ZU_GCTORTURE=true
-      profile: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'quick' || 'full' }}
+      # Quick on every pull request, full-ci included, as in r-actions'
+      # examples/gctorture.yml: the budget below would stop step 100.
+      profile: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'quick' }}
       # A pull request runs the wide quick step under a 10-minute budget, past
       # which the check fails red; the schedule and a dispatch run step 100
       # with no budget (r-actions examples/gctorture.yml). Inverted, because
