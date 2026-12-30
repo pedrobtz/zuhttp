@@ -53,6 +53,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     name: C core (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -162,6 +163,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: C core (valgrind)
     steps:
       - uses: actions/checkout@v6

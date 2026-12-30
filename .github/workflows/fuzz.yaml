@@ -52,7 +52,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:fuzz'))
-    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1.35.0
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
     with:
       name: fuzz
       profile: auto
@@ -63,6 +63,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     name: Corpus replay (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -104,6 +105,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     name: libFuzzer smoke (${{ needs.changes.outputs.profile == 'quick' && '5' || '60' }}s per target)
     steps:
       - uses: actions/checkout@v6

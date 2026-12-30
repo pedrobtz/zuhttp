@@ -75,6 +75,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: nghttp2 rebuilt from upstream matches the tree
     steps:
       - uses: actions/checkout@v6

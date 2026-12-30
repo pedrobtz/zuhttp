@@ -37,7 +37,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:coverage-union'))
-    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1.35.0
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
     with:
       name: coverage-union
       profile: auto
@@ -49,6 +49,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     name: coverage (${{ matrix.os }})
     strategy:
       fail-fast: false
