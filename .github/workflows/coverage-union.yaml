@@ -13,9 +13,8 @@
 # Runs on every pull request, as every workflow here does since W1.
 
 on:
-  # No `push:`: a pull request already checks its merge with main,
-  # and the schedule checks main (r-actions README, "Pushes to main").
-  pull_request:
+  # Main only, weekly and on demand: no pull request runs coverage
+  # (maintainer, 2026-12-31).
   workflow_dispatch:
   schedule:
     - cron: "11 6 * * 0"    # the full profile: the macOS leg

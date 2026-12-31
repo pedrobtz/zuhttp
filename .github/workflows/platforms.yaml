@@ -8,7 +8,12 @@
 on:
   # No `push:`: a pull request already checks its merge with main,
   # and the schedule checks main (r-actions README, "Pushes to main").
+  # On a pull request, only `full-ci` runs this, once; the next push does
+  # not (ci.md, Lean PRs). A push still starts the workflow, with every job
+  # skipped and no runner taken, so that it cancels a full run of the commit
+  # it replaces.
   pull_request:
+    types: [synchronize, labeled]
   workflow_dispatch:
   schedule:
     - cron: "41 6 * * 0"    # the full profile: corpus replays on macOS and Windows
@@ -27,10 +32,8 @@ jobs:
     # Labels are decided here, without a runner (ci.md, Labels).
     if: >-
       github.event_name != 'pull_request'
-      || contains(github.event.pull_request.labels.*.name, 'full-ci')
-      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
-        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
-        || contains(github.event.pull_request.labels.*.name, 'skip-ci:platforms'))
+      || (github.event.action != 'synchronize'
+        && contains(github.event.pull_request.labels.*.name, 'full-ci'))
     uses: pedrobtz/r-actions/.github/workflows/platforms.yml@v1
     with:
       profile: auto

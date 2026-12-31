@@ -1,10 +1,9 @@
 on:
-  # No `push:`: a pull request already checks its merge with main,
-  # and the schedule checks main (r-actions README, "Pushes to main").
+  # Main only, weekly and on demand: no pull request runs coverage
+  # (maintainer, 2026-12-31).
   schedule:
     - cron: "16 6 * * 0"
   workflow_dispatch:
-  pull_request:
 
 name: coverage.yaml
 
@@ -66,6 +65,6 @@ jobs:
     # A commit, not the floating tag: this job holds `contents: write`, so a
     # moved tag in another repository could commit to this one. The same
     # commit every family repo pins coverage.yml to.
-    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@9eb3e7a9ba03dfcccd1d4cdb0dcc2519221d3825 # v1.58.0
+    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@25ef8ffd7a6d67d412f7b847d96c299c776e1e4b # v1.63.0
     permissions:
       contents: write
